@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Snake_Spiel.Game
+﻿namespace Snake_Spiel.Game
 {
     /// <summary>
     /// Wie weit ein Lauf eskaliert ist. Die Stufen kommen mitten im Spiel dazu,
@@ -131,19 +128,6 @@ namespace Snake_Spiel.Game
 
         public static IReadOnlyList<Difficulty> All { get; } = new[] { Easy, Normal, Hard };
 
-        public static Difficulty FromKey(string? key)
-        {
-            foreach (Difficulty difficulty in All)
-            {
-                if (string.Equals(difficulty.Key, key, StringComparison.OrdinalIgnoreCase))
-                {
-                    return difficulty;
-                }
-            }
-
-            return Normal;
-        }
-
         /// <summary>Tick-Länge in Millisekunden nach <paramref name="foodEaten"/> Happen.</summary>
         public int IntervalFor(int foodEaten)
         {
@@ -195,15 +179,5 @@ namespace Snake_Spiel.Game
 
         /// <summary>Wie viele Happen bis zur Stufe Verflucht nötig sind.</summary>
         public int FoodUntilCursed => HasCursed ? (CursedLevel - 1) * SpeedUpEveryFood : 0;
-
-        /// <summary>Nach wie vielen Happen das Endtempo erreicht ist.</summary>
-        public int FoodUntilTopSpeed
-        {
-            get
-            {
-                int steps = (int)Math.Ceiling((StartIntervalMs - MinIntervalMs) / (double)SpeedUpMs);
-                return steps * SpeedUpEveryFood;
-            }
-        }
     }
 }

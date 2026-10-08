@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Snake_Spiel.Game
+﻿namespace Snake_Spiel.Game
 {
     /// <summary>
     /// Sämtliche Klänge des Spiels als fertige WAV-Daten - Effekte und die sieben
@@ -441,9 +439,6 @@ namespace Snake_Spiel.Game
             /// <summary>Ende: Das Menü übernimmt.</summary>
             public const double End = 6.00;
         }
-
-        /// <summary>Schlüssel der Intro-Tonspur.</summary>
-        public const string IntroKey = "intro";
 
         /// <summary>
         /// Der Puls der Intro-Musik. Nicht frei gewählt: Vom Einschlag bis zum Untertitel

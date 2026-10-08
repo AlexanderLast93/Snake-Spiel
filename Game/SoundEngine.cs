@@ -1,8 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
-using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -646,7 +643,7 @@ namespace Snake_Spiel.Game
                 Directory.CreateDirectory(directory);
 
                 // Das Intro zuerst: Es wird als Erstes gebraucht, alles andere hat Zeit,
-                // solange der Sprecher redet.
+                // solange das Intro läuft.
                 string intro = WriteWav(directory, "intro", SoundBank.Intro());
                 _dispatcher.Invoke(() =>
                 {

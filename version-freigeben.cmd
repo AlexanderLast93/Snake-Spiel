@@ -19,7 +19,7 @@ if errorlevel 1 (
 )
 
 if not exist ".git" (
-    echo [FEHLER] Hier gibt es noch kein Repository - zuerst git-repo-anlegen.cmd starten.
+    echo [FEHLER] Hier gibt es noch kein Repository - zuerst "git clone https://github.com/AlexanderLast93/Snake-Spiel.git".
     pause
     exit /b 1
 )

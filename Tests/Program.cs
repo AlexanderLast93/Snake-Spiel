@@ -12,14 +12,8 @@ internal static class Program
     private static int _passed;
     private static readonly List<string> Failures = new();
 
-    private static int Main(string[] args)
+    private static int Main()
     {
-        // Die Tonprobe ist kein automatischer Test - sie spielt und will gehört werden.
-        if (args.Length > 0 && string.Equals(args[0], "ton", StringComparison.OrdinalIgnoreCase))
-        {
-            return AudioProbe();
-        }
-
         InputBuffering();
         EngineBasics();
         PreviousSnakeSemantics();
@@ -49,94 +43,6 @@ internal static class Program
         }
 
         return Failures.Count;
-    }
-
-    /// <summary>
-    /// Tonprobe für die Ohren: Ob die Schleife wirklich ohne Loch umläuft, kann kein
-    /// automatischer Test sagen - die winmm-Ausgabe gibt es nur auf einem echten
-    /// Windows mit Soundkarte. Diese Probe spielt vier Stücke, bei denen ein Fehler
-    /// sofort auffällt. Aufruf: ton-pruefen.cmd
-    /// </summary>
-    private static int AudioProbe()
-    {
-        Console.WriteLine("Tonprobe der Musikschleife - bitte hinhören (rund 40 Sekunden).");
-        Console.WriteLine();
-
-        using var music = new WaveOutMusic();
-
-        // Ein Dauerton von 440 Hz, dessen Schleife genau 0,5 s lang ist - das sind
-        // exakt 220 volle Schwingungen. Die Schleife ist damit rechnerisch nahtlos:
-        // Alles, was man an der Nahtstelle hört, kommt von der Ausgabe, nicht vom Ton.
-        var sine = new short[Synth.SampleRate / 2];
-        for (int i = 0; i < sine.Length; i++)
-        {
-            sine[i] = (short)(Math.Sin(2.0 * Math.PI * 440.0 * i / Synth.SampleRate) * 9000);
-        }
-
-        Console.WriteLine("1) Dauerton, 8 Sekunden - die Schleife läuft dabei 16-mal um.");
-        Console.WriteLine("   Richtig ist: ein einziger gleichmäßiger Ton, kein Knacken, kein Stocken.");
-
-        if (!music.Start(sine, Synth.SampleRate, 1, 0.5))
-        {
-            Console.WriteLine("   FEHLER: Windows gibt die Tonausgabe nicht her (waveOut).");
-            Console.WriteLine("   Das Spiel fällt in diesem Fall auf den MediaPlayer zurück.");
-            return 1;
-        }
-
-        Thread.Sleep(8000);
-
-        Console.WriteLine("2) Eine Sekunde Pause, dann weiter - der Ton muss dort weitermachen, wo er aufhörte.");
-        music.Pause();
-        Thread.Sleep(1000);
-        music.Resume();
-        Thread.Sleep(2000);
-
-        Console.WriteLine("3) Lautstärke von leise auf laut und zurück - gleitend, ohne Knacken.");
-        for (int step = 0; step <= 20; step++)
-        {
-            music.SetVolume(step / 20.0);
-            Thread.Sleep(100);
-        }
-
-        for (int step = 20; step >= 4; step--)
-        {
-            music.SetVolume(step / 20.0);
-            Thread.Sleep(100);
-        }
-
-        music.Stop();
-        Thread.Sleep(300);
-
-        // Die echte Menümusik, aber vier Sekunden vor ihrem Ende angesetzt: Die Stelle,
-        // an der früher das Loch war, kommt so schon nach vier Sekunden statt nach 23.
-        byte[] wav = SoundBank.Music(SoundBank.MenuKey);
-        if (!WaveOutMusic.TryReadPcm(wav, out short[] loop, out int sampleRate, out int channels))
-        {
-            Console.WriteLine("   FEHLER: Die Menümusik ließ sich nicht lesen.");
-            return 1;
-        }
-
-        int skip = loop.Length - (sampleRate * 4);
-        var rotated = new short[loop.Length];
-        Array.Copy(loop, skip, rotated, 0, loop.Length - skip);
-        Array.Copy(loop, 0, rotated, loop.Length - skip, skip);
-
-        Console.WriteLine("4) Menümusik, vier Sekunden vor der Wiederholung angesetzt.");
-        Console.WriteLine("   Bei Sekunde 4 kommt die Stelle, an der es vorher gestockt hat.");
-
-        if (!music.Start(rotated, sampleRate, channels, 0.6))
-        {
-            Console.WriteLine("   FEHLER: Tonausgabe ging beim zweiten Anlauf nicht auf.");
-            return 1;
-        }
-
-        Thread.Sleep(12000);
-        music.Stop();
-
-        Console.WriteLine();
-        Console.WriteLine("Fertig. Gehört: 1) gleichmäßiger Ton  2) Pause und Weiterlauf");
-        Console.WriteLine("               3) gleitende Lautstärke  4) Wiederholung ohne Loch?");
-        return 0;
     }
 
     private static void Check(string name, bool condition)
@@ -743,9 +649,9 @@ internal static class Program
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Das Intro: eine Tonspur, nach der sich die Animation richtet, und ein Sprecher,
-    /// der aus Formanten gebaut ist. Hören kann der Teststand nicht - messen schon:
-    /// Länge, Pegel, Pausen und die Lage der Formanten.
+    /// Das Intro: eine Tonspur, nach der sich die Animation richtet. Hören kann der
+    /// Teststand nicht - messen schon: Länge, Pegel, Pausen und dass keine Stimme
+    /// mehr darin steckt.
     /// </summary>
     private static void IntroTests()
     {

@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Snake_Spiel.Game
+﻿namespace Snake_Spiel.Game
 {
     /// <summary>Bewegungsrichtung der Schlange.</summary>
     public enum Direction

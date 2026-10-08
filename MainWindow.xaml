@@ -269,7 +269,7 @@
                                 <!-- Eine Kachel. Welcher Modus dahintersteht, entscheidet der
                                      Fortschritt: Tutorial, dann Klassisch, dann Erweitert.
                                      Der Spieler wählt nicht, er kommt weiter. -->
-                                <Button x:Name="StartButton"
+                                <Button
                                         Style="{StaticResource NeonButtonStyle}"
                                         HorizontalAlignment="Center"
                                         Padding="54,15"
@@ -501,7 +501,7 @@
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
                                         Visibility="Collapsed">
-                                <TextBlock x:Name="UnlockTitle"
+                                <TextBlock
                                            Text="GESCHAFFT"
                                            FontFamily="Segoe UI"
                                            FontSize="72"
@@ -545,7 +545,7 @@
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
                                         Visibility="Collapsed">
-                                <TextBlock x:Name="VictoryThanks"
+                                <TextBlock
                                            Text="D A N K E"
                                            FontFamily="Segoe UI"
                                            FontSize="96"
@@ -713,7 +713,7 @@
                   ClipToBounds="True"
                   MouseLeftButtonDown="IntroLayer_MouseLeftButtonDown">
 
-                <Grid x:Name="IntroShakeHost">
+                <Grid>
                     <Grid.RenderTransform>
                         <TranslateTransform x:Name="IntroShift" />
                     </Grid.RenderTransform>
@@ -745,7 +745,7 @@
                     <Canvas x:Name="IntroCanvas" IsHitTestVisible="False" />
 
                     <!-- Titel und Untertitel -->
-                    <StackPanel x:Name="IntroTextStack"
+                    <StackPanel
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 IsHitTestVisible="False">

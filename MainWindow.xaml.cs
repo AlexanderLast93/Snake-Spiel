@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Windows;
@@ -1651,7 +1649,7 @@ namespace Snake_Spiel
 
         /// <param name="withMusic">
         /// Falsch nur beim Programmstart: Da steht das Menü schon fertig hinter dem Intro,
-        /// seine Musik darf aber erst anlaufen, wenn der Sprecher fertig ist.
+        /// seine Musik darf aber erst anlaufen, wenn die Blende aus dem Intro sie übernimmt.
         /// </param>
         private void ShowMenu(bool withMusic = true)
         {

@@ -124,8 +124,8 @@ das Spiel. Wer lieber selbst baut, findet weiter unten die Anleitung dazu.
 | `Tests/` | Teststand: Konsolenprojekt ohne WPF, prüft Engine, Eingabepuffer, Uhr, Interpolation, Musik, Schleifennaht und Einstellungen |
 | `spielen.cmd` | Schnelle Testrunde: baut (Release) und startet das Spiel sofort — Doppelklick statt Visual Studio |
 | `pruefen.cmd` | Baut das Spiel und lässt den Teststand laufen; Protokoll in `Claude outputs\pruefung.log` |
-| `ton-pruefen.cmd` | Tonprobe zum Hinhören: Dauerton, Pause, Lautstärke und die Wiederholung der Menümusik |
-| `intro-pruefen.cmd` | Baut, prüft und legt Bildschirmfotos vom Vorspann in `Claude outputs\intro` ab |
+| `veroeffentlichen.cmd` | Baut die Weitergabe-EXE mit eingebauter .NET-Laufzeit nach `release\vX.Y.Z\` |
+| `version-freigeben.cmd` | Commit, Tag `vX.Y.Z` und Push der Version aus der Projektdatei, danach die Weitergabe-EXE |
 
 Die Spielregeln stecken bewusst in Klassen ohne Oberflächenbezug. Dadurch lassen sie sich ohne
 laufendes Fenster prüfen: `Tests\` ist ein reines Konsolenprojekt, das die Dateien aus `Game\`
@@ -134,8 +134,8 @@ läuft mit `pruefen.cmd` (Doppelklick) oder `dotnet run -c Release --project Tes
 
 ## Selbst bauen
 
-Voraussetzung: Visual Studio 2022 oder neuer mit der Arbeitslast „.NET-Desktopentwicklung“
-oder das .NET-10-SDK.
+Voraussetzung: Visual Studio 2026 mit der Arbeitslast „.NET-Desktopentwicklung“ oder das
+.NET-10-SDK. Visual Studio 2022 kann kein .NET 10 bauen.
 
 ```
 dotnet build "Snake Spiel.csproj" -c Debug
@@ -170,18 +170,15 @@ Für eine neue Fassung dort die Nummer erhöhen, danach neu veröffentlichen.
 
 ## Versionsverwaltung
 
-Beim ersten Mal genügt ein Doppelklick auf `git-repo-anlegen.cmd`. Das Skript legt das
-Repository an, macht den ersten Commit, setzt den Tag `v1.0.0` und bietet danach an, alles
-zu GitHub hochzuladen. Ohne Eingabe einer URL bleibt alles lokal.
-
-Von Hand wäre das:
+Das Repository liegt auf GitHub: `https://github.com/AlexanderLast93/Snake-Spiel`. Auf einem
+neuen Rechner genügt
 
 ```
-git init -b main
-git add -A
-git commit -m "Snake 1.0.0"
-git tag -a v1.0.0 -m "Version 1.0.0"
+git clone https://github.com/AlexanderLast93/Snake-Spiel.git "Snake Spiel"
 ```
+
+Eine neue Fassung gibt `version-freigeben.cmd` frei: Es liest die Nummer aus der Projektdatei,
+committet, setzt den Tag `vX.Y.Z`, lädt beides hoch und baut die Weitergabe-EXE.
 
 ## Lizenz
 

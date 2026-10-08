@@ -1,5 +1,3 @@
-using System;
-
 namespace Snake_Spiel.Game
 {
     /// <summary>
