@@ -12,13 +12,23 @@ if not exist "Claude outputs" mkdir "Claude outputs"
 
 echo === Build WPF-Projekt === > "%LOG%"
 dotnet build "Snake Spiel.csproj" -c Debug -nologo >> "%LOG%" 2>&1
-echo EXIT_BUILD=%errorlevel% >> "%LOG%"
+set "BUILD=%errorlevel%"
+echo EXIT_BUILD=%BUILD% >> "%LOG%"
 
 echo. >> "%LOG%"
 echo === Teststand === >> "%LOG%"
 dotnet run -c Release --project Tests >> "%LOG%" 2>&1
-echo EXIT_TESTS=%errorlevel% >> "%LOG%"
+set "LOGIC=%errorlevel%"
+echo EXIT_TESTS=%LOGIC% >> "%LOG%"
+
+echo. >> "%LOG%"
+echo === WPF mit eigenem Testprofil === >> "%LOG%"
+dotnet run -c Release --project Tests\Desktop >> "%LOG%" 2>&1
+set "WPF=%errorlevel%"
+echo EXIT_WPF=%WPF% >> "%LOG%"
 
 echo. >> "%LOG%"
 echo FERTIG >> "%LOG%"
 type "%LOG%"
+if not "%BUILD%-%LOGIC%-%WPF%"=="0-0-0" exit /b 1
+exit /b 0

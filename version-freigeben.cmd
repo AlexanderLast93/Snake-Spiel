@@ -86,7 +86,7 @@ if errorlevel 1 (
     goto :ende
 )
 
-if exist "release\v%VERSION%" rmdir /s /q "release\v%VERSION%"
+rem Nur die neu gebauten Dateien aktualisieren. Lokale Spielstaende bleiben erhalten.
 
 dotnet publish "Snake Spiel.csproj" ^
     -c Release ^

@@ -34,6 +34,9 @@
         /// <summary>In den eigenen Körper gefahren.</summary>
         SelfCollision,
 
+        Wall,
+        Obstacle,
+
         /// <summary>Kein freies Feld mehr - das Spielfeld ist voll.</summary>
         BoardFull,
 
@@ -70,7 +73,7 @@
     /// <summary>
     /// Komplette Spiellogik von Snake - bewusst ohne jeden UI-Bezug,
     /// damit sie unabhängig von WPF getestet werden kann.
-    /// Die Wände sind offen: wer hinausfährt, kommt auf der Gegenseite wieder herein.
+    /// Außerhalb der Arena führen die Ränder auf die Gegenseite.
     /// </summary>
     public sealed class GameEngine
     {
@@ -82,8 +85,13 @@
         private readonly HashSet<GridPoint> _occupied = new();
         private readonly Queue<Direction> _pendingDirections = new();
         private readonly Random _random;
+        private readonly HashSet<GridPoint> _obstacles = new();
 
-        public GameEngine(int columns, int rows, int? seed = null)
+        public bool SolidWalls { get; }
+        public IReadOnlySet<GridPoint> Obstacles => _obstacles;
+
+        public GameEngine(int columns, int rows, int? seed = null,
+            IEnumerable<GridPoint>? obstacles = null, bool solidWalls = false)
         {
             if (columns < 8)
             {
@@ -97,6 +105,19 @@
 
             Columns = columns;
             Rows = rows;
+            SolidWalls = solidWalls;
+            if (obstacles != null)
+            {
+                foreach (GridPoint block in obstacles)
+                {
+                    if (block.X < 0 || block.X >= columns || block.Y < 0 || block.Y >= rows ||
+                        (block.Y == rows / 2 && block.X <= columns / 2 && block.X > columns / 2 - StartLength))
+                        throw new ArgumentException("Hindernis liegt außerhalb des Felds oder auf der Startschlange.", nameof(obstacles));
+                    _obstacles.Add(block);
+                }
+                if (_obstacles.Count >= columns * rows - StartLength)
+                    throw new ArgumentException("Kein Platz für Futter.", nameof(obstacles));
+            }
             _random = seed.HasValue ? new Random(seed.Value) : new Random();
             Reset();
         }
@@ -124,7 +145,7 @@
         public bool HasFood { get; private set; }
 
         /// <summary>
-        /// Punkte je Happen - die einzige Quelle von Punkten im Spiel. Weil es keine
+        /// Basispunkte je Happen in der Kampagne. Weil es keine
         /// anderen gibt, ist ein Punktestand immer ein Vielfaches davon, und aus einem
         /// gespeicherten Highscore lässt sich zurückrechnen, wie viel Futter er war
         /// (siehe <see cref="Difficulty.StageForScore"/>).
@@ -172,6 +193,7 @@
         {
             _snake.Clear();
             _occupied.Clear();
+            _occupied.UnionWith(_obstacles);
             _pendingDirections.Clear();
 
             Score = 0;
@@ -205,7 +227,7 @@
         /// <returns>true, wenn die Eingabe übernommen wurde.</returns>
         public bool EnqueueDirection(Direction direction)
         {
-            if (IsFinished || _pendingDirections.Count >= MaxBufferedInputs)
+            if (IsFinished || !Enum.IsDefined(direction) || _pendingDirections.Count >= MaxBufferedInputs)
             {
                 return false;
             }
@@ -230,7 +252,7 @@
         {
             if (IsFinished)
             {
-                return StepResult.Died;
+                return Ending is EndCause.Goal or EndCause.BoardFull ? StepResult.Won : StepResult.Died;
             }
 
             FoodRelocated = false;
@@ -242,6 +264,19 @@
             }
 
             GridPoint newHead = NextHead(Head, CurrentDirection);
+            if (SolidWalls && (Math.Abs(newHead.X - Head.X) > 1 || Math.Abs(newHead.Y - Head.Y) > 1))
+            {
+                IsFinished = true;
+                Ending = EndCause.Wall;
+                return StepResult.Died;
+            }
+            if (_obstacles.Contains(newHead))
+            {
+                IsFinished = true;
+                Ending = EndCause.Obstacle;
+                return StepResult.Died;
+            }
+
             bool eats = HasFood && newHead == Food;
 
             // Der Schwanz rückt nach, bevor die Kollision geprüft wird - sonst
@@ -297,6 +332,7 @@
             {
                 IsFinished = true;
                 Ending = EndCause.BoardFull;
+                RememberPositions();
                 return StepResult.Won;
             }
 
@@ -347,7 +383,7 @@
             }
 
             FoodAgeTicks = 0;
-            FoodRelocated = true;
+            FoodRelocated = spawned;
         }
 
         /// <summary>
@@ -367,7 +403,7 @@
                 return 0;
             }
 
-            int target = FoodEaten + foodCount;
+            int target = (int)Math.Min(int.MaxValue, (long)FoodEaten + foodCount);
             if (WinFoodCount > 0)
             {
                 target = Math.Min(target, WinFoodCount - 1);
@@ -497,7 +533,7 @@
         /// <returns>false, wenn kein Feld mehr frei ist.</returns>
         private bool SpawnFood()
         {
-            // _occupied ist die Schlange samt Grabsteinen - nicht _snake.Count nehmen,
+            // _occupied ist die Schlange samt Hindernissen - nicht _snake.Count nehmen,
             // sonst würfelt der Zähler unten auf ein Feld, das es gar nicht gibt, und
             // die Suche läuft ins Leere: das Spiel meldete "Feld voll" mitten im Lauf.
             int freeCells = (Columns * Rows) - _occupied.Count;

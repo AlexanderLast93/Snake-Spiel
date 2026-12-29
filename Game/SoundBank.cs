@@ -1,8 +1,8 @@
 ﻿namespace Snake_Spiel.Game
 {
     /// <summary>
-    /// Sämtliche Klänge des Spiels als fertige WAV-Daten - Effekte und die sieben
-    /// Musikschleifen (Menü, drei Grade, Hardcore, Unmöglich, Verflucht). Alles wird
+    /// Sämtliche Klänge des Spiels als fertige WAV-Daten - Effekte und die acht
+    /// Musikschleifen (Menü, Arcade, drei Grade, Hardcore, Unmöglich, Verflucht). Alles wird
     /// gerechnet, nichts wird mitgeliefert.
     /// Die Musikstücke sind so gebaut, dass sie sich nahtlos wiederholen.
     /// </summary>
@@ -617,8 +617,11 @@
         // Musik
         // ------------------------------------------------------------------
 
+        public const string ArcadeKey = "arcade";
+
         public static byte[] Music(string difficultyKey) => difficultyKey switch
         {
+            ArcadeKey => Synth.ToWav(ArcadeSound.Arcade()),
             "easy" => BuildCozy(),
             "hard" => BuildDramatic(),
             HardcoreKey => BuildHardcore(),

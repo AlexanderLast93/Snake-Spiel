@@ -5,26 +5,27 @@ using System.Text.Json.Serialization;
 namespace Snake_Spiel.Game
 {
     /// <summary>
-    /// Wie weit der Spieler durch die Kette der Modi gekommen ist. Das Spiel zeigt immer
-    /// genau einen: Wer neu anfängt, kann nur das Tutorial spielen; wer es abschließt,
-    /// schaltet den klassischen Modus frei und so weiter. Die Reihenfolge trägt Bedeutung -
-    /// <see cref="GameSettings.AdvanceProgress"/> zählt eins hoch.
+    /// Die drei Modi in ihrer Reihenfolge. Wer neu anfängt, hat nur das Tutorial; wer
+    /// einen Modus bis zu seinem Ziel-Level schafft, schaltet den nächsten frei und für
+    /// den geschafften den Endlos-Betrieb. Geschaffte Modi bleiben spielbar. Die
+    /// Reihenfolge trägt Bedeutung: <see cref="GameSettings.Progress"/> ist der höchste
+    /// freigeschaltete, alles darunter ist geschafft.
     /// </summary>
     public enum ProgressStage
     {
-        /// <summary>LANGSAM, bis Level 10. Der Anfang für jeden.</summary>
+        /// <summary>Bis Level 10. Der Anfang für jeden.</summary>
         Tutorial,
 
-        /// <summary>NORMAL, bis Level 15.</summary>
+        /// <summary>Bis Level 15.</summary>
         Classic,
 
-        /// <summary>SCHNELL mit allen Eskalationsstufen, bis Level 25. Das Ende der Kette.</summary>
+        /// <summary>Mit allen Eskalationsstufen, bis Level 25. Danach kommt der DANKE-Screen.</summary>
         Advanced
     }
 
     /// <summary>
-    /// Dauerhafte Einstellungen des Spielers - Lautstärken, Fenstermodus und die eine
-    /// Auszeichnung, die das Spiel kennt.
+    /// Dauerhafte Einstellungen des Spielers - Lautstärken, Fenstermodus, Fortschritt,
+    /// die Auswahl im Menü und die eine Auszeichnung, die das Spiel kennt.
     /// Liegt als JSON neben den Rekorden unter %AppData%\SnakeSpiel.
     /// Fehler beim Lesen oder Schreiben dürfen das Spiel nicht stören:
     /// im Zweifel gelten die Standardwerte.
@@ -34,10 +35,7 @@ namespace Snake_Spiel.Game
         private readonly string _filePath;
 
         public GameSettings()
-            : this(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SnakeSpiel",
-                "settings.json"))
+            : this(PlayerFiles.Location("settings.json"))
         {
         }
 
@@ -67,14 +65,50 @@ namespace Snake_Spiel.Game
         public bool Completed { get; private set; }
 
         /// <summary>
-        /// Welcher Modus gerade freigeschaltet ist. Fehlt das Feld in der Datei (alles vor
-        /// 1.7.0), fängt der Spieler beim Tutorial an - auch wenn er vorher schon alle drei
-        /// Grade gespielt hat. Das ist Absicht: Die Kette ist neu, also läuft sie jeder.
+        /// Der höchste freigeschaltete Modus. Alles darunter ist geschafft. Fehlt das Feld
+        /// in der Datei (alles vor 1.7.0), fängt der Spieler beim Tutorial an. Die Bedeutung
+        /// ist seit 1.8.0 dieselbe wie in 1.7.0 - alte Dateien gelten unverändert weiter.
         /// </summary>
         public ProgressStage Progress { get; private set; } = ProgressStage.Tutorial;
 
-        /// <summary>Der Grad, der zur aktuellen Stufe gehört.</summary>
-        public Difficulty CurrentDifficulty => DifficultyFor(Progress);
+        /// <summary>Der im Menü angewählte Modus - den startet START.</summary>
+        public ProgressStage Selected { get; private set; } = ProgressStage.Tutorial;
+
+        /// <summary>
+        /// Steht der Endlos-Schalter an? Gilt nur für einen geschafften Modus; für alle
+        /// anderen ist er aus und lässt sich nicht einschalten.
+        /// </summary>
+        public bool Endless { get; private set; }
+
+        public RunKind Kind { get; private set; }
+        public int Skin { get; private set; }
+        public string Soundtrack { get; private set; } = "";
+
+        public void SetSoundtrack(string key) => Soundtrack = key is "menu" or "arcade" or "easy" or "normal"
+            or "hard" or "hardcore" or "impossible" or "cursed" ? key : "";
+        public bool ReducedMotion { get; private set; }
+        public bool SkipIntro { get; private set; }
+
+        public void SetKind(RunKind kind) => Kind = Enum.IsDefined(kind) ? kind : RunKind.Campaign;
+        public void SetSkin(int index) => Skin = index is >= 0 and < 4 ? index : 0;
+        public void SetReducedMotion(bool value) => ReducedMotion = value;
+        public void SetSkipIntro(bool value) => SkipIntro = value;
+
+        /// <summary>Der Grad, der zum angewählten Modus gehört.</summary>
+        public Difficulty SelectedDifficulty => DifficultyFor(Selected);
+
+        /// <summary>Lässt sich dieser Modus anwählen?</summary>
+        public bool IsUnlocked(ProgressStage mode) => Enum.IsDefined(mode) && mode <= Progress;
+
+        /// <summary>
+        /// Wurde dieser Modus schon einmal bis zum Ziel gespielt? Dann gibt es für ihn den
+        /// Endlos-Betrieb. Erweitert gilt mit der Krone als geschafft.
+        /// </summary>
+        public bool IsCompleted(ProgressStage mode)
+            => Enum.IsDefined(mode) && (mode < Progress || (mode == ProgressStage.Advanced && Completed));
+
+        /// <summary>Lässt sich für den angewählten Modus Endlos einschalten?</summary>
+        public bool EndlessAvailable => IsCompleted(Selected);
 
         /// <summary>Welcher Grad zu einer Stufe gehört.</summary>
         public static Difficulty DifficultyFor(ProgressStage stage) => stage switch
@@ -97,41 +131,66 @@ namespace Snake_Spiel.Game
         public void SetFullscreen(bool fullscreen) => Fullscreen = fullscreen;
 
         /// <summary>
-        /// Trägt den Sieg ein. Gibt true zurück, wenn es der erste war - daran hängt,
-        /// ob die Krone im laufenden Bild mit einem Aufblitzen erscheint oder einfach
-        /// schon dort liegt.
+        /// Wählt einen Modus im Menü an. Ein gesperrter wird ignoriert. Hat der neue
+        /// Modus noch kein Endlos, geht der Schalter aus.
         /// </summary>
-        public bool MarkCompleted()
+        /// <returns>true, wenn sich die Auswahl geändert hat.</returns>
+        public bool Select(ProgressStage mode)
         {
-            if (Completed)
+            if (!IsUnlocked(mode) || mode == Selected)
             {
                 return false;
             }
 
-            Completed = true;
+            Selected = mode;
+            if (!EndlessAvailable)
+            {
+                Endless = false;
+            }
+
             return true;
         }
 
-        /// <summary>
-        /// Schaltet die nächste Stufe frei. Gibt false zurück, wenn es keine mehr gibt -
-        /// dann ist der Spieler bei Erweitert angekommen und bleibt dort.
-        /// </summary>
-        public bool AdvanceProgress()
+        /// <summary>Schaltet Endlos für den angewählten Modus - nur, wenn er geschafft ist.</summary>
+        /// <returns>true, wenn sich der Schalter bewegt hat.</returns>
+        public bool SetEndless(bool on)
         {
-            if (Progress >= ProgressStage.Advanced)
+            bool value = on && EndlessAvailable;
+            if (value == Endless)
             {
                 return false;
             }
 
-            Progress += 1;
+            Endless = value;
             return true;
         }
 
         /// <summary>
-        /// Setzt den Fortschritt auf das Tutorial zurück. Die Krone bleibt: Sie ist eine
-        /// Auszeichnung für etwas Geschafftes und wird nicht zurückgenommen.
+        /// Trägt ein, dass ein Modus bis zum Ziel gespielt wurde. Beim ersten Mal schaltet
+        /// das den nächsten Modus frei (und wählt ihn gleich an) - oder bei Erweitert die
+        /// Krone. Jedes weitere Mal ändert es nichts.
         /// </summary>
-        public void ResetProgress() => Progress = ProgressStage.Tutorial;
+        /// <returns>true, wenn es das erste Mal war.</returns>
+        public bool RecordGoal(ProgressStage mode)
+        {
+            if (IsCompleted(mode) || !IsUnlocked(mode))
+            {
+                return false;
+            }
+
+            if (mode == ProgressStage.Advanced)
+            {
+                Completed = true;
+            }
+            else
+            {
+                Progress = mode + 1;
+                Selected = Progress;
+                Endless = false;
+            }
+
+            return true;
+        }
 
         private static double Clamp(double value)
         {
@@ -172,6 +231,21 @@ namespace Snake_Spiel.Game
                 Progress = Enum.IsDefined(typeof(ProgressStage), loaded.Progress)
                     ? (ProgressStage)loaded.Progress
                     : ProgressStage.Tutorial;
+
+                // Ohne gespeicherte Auswahl (Dateien vor 1.8.0) steht der neueste Modus
+                // vorn - dort war der Spieler zuletzt. Eine Auswahl jenseits des
+                // Fortschritts kann es nicht geben, also gilt dann ebenfalls der neueste.
+                Selected = loaded.Selected is int selected
+                    && Enum.IsDefined(typeof(ProgressStage), selected)
+                    && (ProgressStage)selected <= Progress
+                        ? (ProgressStage)selected
+                        : Progress;
+                Endless = loaded.Endless && EndlessAvailable;
+                SetKind(loaded.Kind);
+                SetSkin(loaded.Skin);
+                SetSoundtrack(loaded.Soundtrack);
+                ReducedMotion = loaded.ReducedMotion;
+                SkipIntro = loaded.SkipIntro;
             }
             catch (Exception ex)
             {
@@ -184,12 +258,6 @@ namespace Snake_Spiel.Game
         {
             try
             {
-                string? directory = Path.GetDirectoryName(_filePath);
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
                 var stored = new StoredSettings
                 {
                     MusicVolume = MusicVolume,
@@ -197,10 +265,17 @@ namespace Snake_Spiel.Game
                     Muted = Muted,
                     Fullscreen = Fullscreen,
                     Completed = Completed,
-                    Progress = (int)Progress
+                    Progress = (int)Progress,
+                    Selected = (int)Selected,
+                    Endless = Endless,
+                    Kind = Kind,
+                    Skin = Skin,
+                    Soundtrack = Soundtrack,
+                    ReducedMotion = ReducedMotion,
+                    SkipIntro = SkipIntro
                 };
 
-                File.WriteAllText(
+                PlayerFiles.Write(
                     _filePath,
                     JsonSerializer.Serialize(stored, new JsonSerializerOptions { WriteIndented = true }));
 
@@ -235,6 +310,28 @@ namespace Snake_Spiel.Game
             // Fehlt in Dateien vor 1.7.0: dann fängt der Spieler beim Tutorial an.
             [JsonPropertyName("progress")]
             public int Progress { get; set; }
+
+            // Fehlen in Dateien vor 1.8.0: dann ist der neueste Modus angewählt, Endlos aus.
+            [JsonPropertyName("selected")]
+            public int? Selected { get; set; }
+
+            [JsonPropertyName("endless")]
+            public bool Endless { get; set; }
+
+            [JsonPropertyName("kind")]
+            public RunKind Kind { get; set; }
+
+            [JsonPropertyName("soundtrack")]
+            public string Soundtrack { get; set; } = "";
+
+            [JsonPropertyName("skin")]
+            public int Skin { get; set; }
+
+            [JsonPropertyName("reducedMotion")]
+            public bool ReducedMotion { get; set; }
+
+            [JsonPropertyName("skipIntro")]
+            public bool SkipIntro { get; set; }
         }
     }
 }

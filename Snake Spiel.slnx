@@ -1,3 +1,7 @@
 <Solution>
   <Project Path="Snake Spiel.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Snake.Tests.csproj" />
+    <Project Path="Tests/Desktop/Snake.DesktopTests.csproj" />
+  </Folder>
 </Solution>

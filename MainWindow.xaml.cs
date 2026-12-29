@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -43,9 +44,7 @@ namespace Snake_Spiel
         // ganze Canvas zwei Drittel der Bildrate (24 bis 35 statt 60 FPS). Der Schein wird
         // stattdessen einmal in ein Bitmap gerechnet und als Bild hinter das Objekt gelegt.
         private const double SnakeGlowRadius = 18.0;
-        private const double SnakeGlowOpacity = 0.7;
-        private const double FoodGlowRadius = 22.0;
-        private const double FoodGlowOpacity = 0.95;
+        private const double SnakeGlowOpacity = 0.48;
         private const double BoardGlowRadius = 34.0;
         private const double BoardGlowOpacity = 0.32;
 
@@ -71,28 +70,9 @@ namespace Snake_Spiel
         // Stufen stimmt trotzdem: 3,0 - 2,0 - 1,75.
         private const double CursedFoodSeconds = 1.75;
 
-        /// <summary>
-        /// Grabsteine als Hindernis und ein Verhungern-Zähler standen hier einmal. Beides
-        /// ist nach dem Spieltest wieder geflogen: Die Gräber entstanden ausgerechnet dort,
-        /// wo das nächste Futter lag, und sie zu umfahren war kein Können, sondern Pech.
-        /// Vom Entwurf bleibt das Aussehen - das Futter dieser Stufe <em>ist</em> ein
-        /// Grabstein, samt Steinfarbe und rotem Rand. Damit trägt die Stufe ihre
-        /// Schwierigkeit allein über das Auge: Schlange und Futter heben sich beide kaum
-        /// vom Feld ab (Kontrast 1,96:1 gegen 7,17:1 beim Magenta-Futter der anderen
-        /// Stufen). Bewusst so entschieden, mit den Zahlen auf dem Tisch.
-        /// </summary>
-        private static readonly Color GravestoneBody = Color.FromRgb(0x4A, 0x3C, 0x42);
-
-        private static readonly Color GravestoneEdge = Color.FromRgb(0x8E, 0x1C, 0x24);
-
-        /// <summary>Anteil der Zellgröße: Breite und Höhe des Grabsteins.</summary>
-        private const double GravestoneWidth = 0.60;
-
-        private const double GravestoneHeight = 0.76;
-
         // Juice - alles in Pixeln bzw. Millisekunden. Klein beim Fressen, damit es
         // bei 24 Zügen pro Sekunde nicht nervt; kräftig beim Tod, weil der es verdient.
-        private const double EatShakePixels = 3.0;
+        private const double EatShakePixels = 1.65;
         private const double EatShakeMs = 120.0;
         private const double DeathShakePixels = 11.0;
         private const double DeathShakeMs = 420.0;
@@ -104,75 +84,85 @@ namespace Snake_Spiel
 
         // Jeder Schwierigkeitsgrad hat seine eigene Farbe. Der Tod ist grau, damit er
         // sich von allen Spielfarben abhebt - besonders von Orange im Hardcore-Zustand.
-        /// <summary>Augen in allen Graden bis auf den Fluch: fast schwarz.</summary>
-        private static readonly Color NormalEye = Color.FromRgb(0x04, 0x14, 0x1C);
 
-        // Die Grundfarbe aller Modi: das Türkis des Schriftzugs im Menü (AccentColor
-        // #2DE2D5), heller Kopf, dunkler Schwanz, der Akzent als Schein. Bis 1.6.0 hatte
-        // jeder Grad seine eigene Farbe - Blau für LANGSAM, Gelb für SCHNELL. Seit die
-        // drei eine Kette bilden statt einer Auswahl, sagt die Farbe nichts mehr aus:
-        // Man kann ohnehin immer nur einen spielen. Eine Farbe zu ändern, die keine
-        // Information mehr trägt, ist Lärm.
-        private static readonly SnakePalette PaletteNormal = new(
-            Color.FromRgb(0xBC, 0xFF, 0xF7), Color.FromRgb(0x07, 0x5A, 0x56), Color.FromRgb(0x2D, 0xE2, 0xD5), NormalEye);
+        // Die Zunge: alle zwei bis vier Sekunden, zufällig, einmal kurz rein und raus.
+        // Selten genug, dass sie ab Level 10 nicht nervt. Rot statt Magenta, damit sie
+        // nicht wie ein Futterkrümel aufblitzt - sie ragt aufs dunkle Feld, nicht auf
+        // den Kopf, also passt Rot in jeder Stufe.
+        private const double TongueFlickMs = 200.0;
+        private const double TongueMinWaitMs = 2000.0;
+        private const double TongueMaxWaitMs = 4000.0;
+        private const double TongueReach = 0.40;
+        private static readonly Color TongueColor = Color.FromRgb(0xE0, 0x24, 0x3F);
+
+        // Der Schwanz läuft spitz aus: drei Segmente werden schmaler, das letzte ist die
+        // Spitze. Nur quer zur Laufrichtung - der Abstand zwischen den Blöcken bleibt,
+        // das Raster bleibt sichtbar.
+        private static readonly double[] TaperWidths = { 0.90, 0.75, 0.60 };
+        private const double TipWidth = 0.56;
 
         private static readonly SnakePalette PaletteHardcore = new(
-            Color.FromRgb(0xFF, 0xC4, 0x7A), Color.FromRgb(0xB0, 0x3A, 0x02), Color.FromRgb(0xFB, 0x8A, 0x2E), NormalEye);
+            Color.FromRgb(0xFF, 0xC4, 0x7A), Color.FromRgb(0xB0, 0x3A, 0x02), Color.FromRgb(0xFB, 0x8A, 0x2E));
 
         private static readonly SnakePalette PaletteImpossible = new(
-            Color.FromRgb(0xFF, 0x9A, 0x8F), Color.FromRgb(0x7E, 0x07, 0x07), Color.FromRgb(0xFF, 0x3B, 0x2F), NormalEye);
+            Color.FromRgb(0xFF, 0x9A, 0x8F), Color.FromRgb(0x7E, 0x07, 0x07), Color.FromRgb(0xFF, 0x3B, 0x2F));
 
         // Verflucht: schwarz mit einem roten Hauch. Der Kopf ist nicht reines Schwarz,
         // sonst verschwindet die Schlange auf dem dunklen Feld und man sieht nur noch
         // zwei Augen schweben. Das Rot kommt aus dem Schein, nicht aus dem Körper -
         // deshalb "leuchtet leicht rot" statt "ist rot".
         private static readonly SnakePalette PaletteCursed = new(
-            Color.FromRgb(0x2A, 0x0C, 0x10), Color.FromRgb(0x07, 0x02, 0x03), Color.FromRgb(0xD1, 0x16, 0x22),
-            Color.FromRgb(0xFF, 0x30, 0x22));
+            Color.FromRgb(0x2A, 0x0C, 0x10), Color.FromRgb(0x07, 0x02, 0x03), Color.FromRgb(0xD1, 0x16, 0x22));
 
         private static readonly SnakePalette PaletteDead = new(
-            Color.FromRgb(0xB4, 0xBE, 0xC8), Color.FromRgb(0x33, 0x3B, 0x45), Color.FromRgb(0x6B, 0x7A, 0x8A), NormalEye);
+            Color.FromRgb(0xB4, 0xBE, 0xC8), Color.FromRgb(0x33, 0x3B, 0x45), Color.FromRgb(0x6B, 0x7A, 0x8A));
 
         // Menü deckt fast alles ab, Pause und Spielende lassen das Feld durchscheinen.
         private static readonly Brush OverlayStrong = CreateOverlayBrush(0xEE);
         private static readonly Brush OverlayEnd = CreateOverlayBrush(0xC4);
         private static readonly Brush OverlaySoft = CreateOverlayBrush(0x99);
 
-        private readonly GameEngine _engine = new(Columns, Rows);
-        private readonly HighScoreService _highScores = new();
-        private readonly GameSettings _settings = new();
+        private GameEngine _engine = new(Columns, Rows);
+        private readonly HighScoreService _highScores;
+        private readonly GameSettings _settings;
+        private ArcadeRun _run = new(RunKind.Campaign, DateOnly.FromDateTime(DateTime.Today));
+        private string ScoreKey => _run.ScoreKey(_difficulty);
+        private int Points => _engine.Score + _run.Bonus;
+        private int Interval => _run.Arcade ? _run.Interval(_engine.FoodEaten) : _difficulty.IntervalFor(_engine.FoodEaten);
+        private Fruit CurrentFruit => _run.Food(_engine.FoodEaten, CursedStage);
         private readonly SoundEngine _sounds;
         private readonly StepClock _clock = new(Difficulty.Normal.StartIntervalMs);
         private readonly Stopwatch _frameWatch = new();
         private readonly Random _fx = new();
-        private readonly List<Rectangle> _segments = new();
+        private readonly List<Path> _segments = new();
         private readonly List<TranslateTransform> _segmentOffsets = new();
-        private readonly List<Rectangle> _ghosts = new();
+        private readonly List<RotateTransform> _segmentTurns = new();
+        private readonly List<Path> _ghosts = new();
         private readonly List<TranslateTransform> _ghostOffsets = new();
+        private readonly List<RotateTransform> _ghostTurns = new();
         private readonly List<Image> _segmentGlows = new();
         private readonly List<TranslateTransform> _segmentGlowOffsets = new();
+        private readonly List<RotateTransform> _segmentGlowTurns = new();
         private readonly List<Image> _ghostGlows = new();
         private readonly List<TranslateTransform> _ghostGlowOffsets = new();
-        private readonly Dictionary<Color, BitmapSource> _segmentSpriteCache = new();
-        private readonly Ellipse[] _eyes = new Ellipse[2];
-        private readonly TranslateTransform[] _eyeOffsets = new TranslateTransform[2];
+        private readonly List<RotateTransform> _ghostGlowTurns = new();
+        private readonly Dictionary<(Color Color, Piece Piece), BitmapSource> _segmentSpriteCache = new();
+        private readonly Geometry[] _pieceShapes = new Geometry[PieceCount];
+        private readonly BitmapSource?[] _pieceGlows = new BitmapSource?[PieceCount];
+        private HeadVisual _head = null!;
+        private HeadVisual _headGhost = null!;
         private readonly FrameStats _frameStats = new();
         private readonly List<Particle> _particles = new();
-        private readonly List<Ellipse> _rings = new();
 
         private readonly TranslateTransform _boardShake = new();
         private readonly ScaleTransform _foodPop = new(1.0, 1.0);
         private readonly ScaleTransform _headBump = new(1.0, 1.0);
 
         private Path _food = null!;
-        private Image _foodGlow = null!;
-        private Brush _foodFill = Brushes.Magenta;
-        private double _foodWidth;
-        private double _foodHeight;
-        private bool _foodIsGrave;
-        private BitmapSource? _segmentSprite;
+        private Ellipse _foodGlow = null!;
         private double _segmentSpritePad;
-        private double _foodGlowPad;
+        private double _tongueWaitMs = TongueMinWaitMs;
+        private double _tongueFlickMs = -1.0;
         private double _spriteDeviceScale = 1.0;
         private Color _glowColor;
         private Color _boardGlowColor;   // im Konstruktor aus AccentColor gesetzt
@@ -188,21 +178,14 @@ namespace Snake_Spiel
         private double _overlayDueMs = -1.0;
         private bool _deathIsRecord;
         private bool _fastForwarded;
-        private int _ringCursor;
         private Brush[] _bodyBrushes = Array.Empty<Brush>();
         private SnakePalette _brushPalette;
-        // Der Spieler wählt keinen Grad mehr, sein Fortschritt bestimmt ihn. Steht beim
-        // Start auf dem, was in settings.json steht - beim ersten Mal also auf Tutorial.
+        // Was gerade läuft - oder im Menü angewählt ist. Kommt aus settings.json, beim
+        // ersten Mal also Tutorial ohne Endlos.
         private Difficulty _difficulty = Difficulty.Easy;
+        private ProgressStage _mode = ProgressStage.Tutorial;
+        private bool _endless;
 
-        /// <summary>Hat der Zurücksetzen-Knopf schon einmal gefragt?</summary>
-        private bool _resetArmed;
-
-        // Eigene Pinsel statt FindResource: ArmReset läuft schon beim Aufbau des Fensters,
-        // und eine Ausnahme dort nimmt das ganze Spiel mit.
-        private static readonly Brush ResetQuietBrush = new SolidColorBrush(Color.FromRgb(0x6B, 0x81, 0x99));
-
-        private static readonly Brush ResetArmedBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x5B, 0x4C));
         private ViewState _state = ViewState.Menu;
         private ViewState _stateBeforeSettings = ViewState.Menu;
         private int _lastLevel = 1;
@@ -216,9 +199,16 @@ namespace Snake_Spiel
         private bool _applyingWindowMode;
         private bool _windowedPlaced;
 
-        public MainWindow()
+        public MainWindow() : this(new GameSettings(), new HighScoreService()) { }
+
+        internal MainWindow(GameSettings settings, HighScoreService highScores)
         {
+            _settings = settings;
+            _highScores = highScores;
             InitializeComponent();
+            MenuPanel.Background = NeonArt.MenuScene();
+            BonusStar.Fill = NeonArt.FruitBrushes[(int)Fruit.Star];
+            BonusFruit.Fill = NeonArt.FruitBrushes[(int)Fruit.Apple];
 
             _sounds = new SoundEngine(_settings);
 
@@ -235,7 +225,7 @@ namespace Snake_Spiel
 
             BuildGrid();
             BuildFood();
-            BuildEyes();
+            BuildHead();
             RebuildGlowSprites();
 
             // Wer schon einmal durchgespielt hat, sieht die Krone von Anfang an.
@@ -251,8 +241,9 @@ namespace Snake_Spiel
             UpdateSoundStatus();
 
             // Das Menü steht fertig hinter dem Intro - nur seine Musik wartet.
-            ShowMenu(withMusic: false);
-            StartIntro();
+            ShowMenu(withMusic: _settings.SkipIntro);
+            if (!_settings.SkipIntro) StartIntro();
+            else IntroLayer.Visibility = Visibility.Collapsed;
         }
 
         /// <summary>
@@ -271,7 +262,7 @@ namespace Snake_Spiel
                     try
                     {
                         var image = new BitmapImage(
-                            new Uri("pack://application:,,,/Assets/snake-logo-krone.png", UriKind.Absolute));
+                            new Uri("pack://application:,,,/Snake;component/Assets/snake-logo-krone.png", UriKind.Absolute));
                         image.Freeze();
                         _crownedLogo = image;
                     }
@@ -298,6 +289,12 @@ namespace Snake_Spiel
         {
             if (CrownedLogo == null)
             {
+                return;
+            }
+
+            if (_settings.ReducedMotion)
+            {
+                SnakeLogo.Source = CrownedLogo;
                 return;
             }
 
@@ -467,7 +464,7 @@ namespace Snake_Spiel
         private double CellSize => _cellSize;
 
         /// <summary>Abstand zwischen zwei Segmenten, wächst mit der Zelle mit.</summary>
-        private double SegmentGap => _cellSize * (3.0 / ReferenceCellSize);
+        private double SegmentGap => _cellSize * (1.9 / ReferenceCellSize);
 
         /// <summary>Faktor für alle Maße, die für 32-Pixel-Zellen gedacht sind.</summary>
         private double Scale => _cellSize / ReferenceCellSize;
@@ -498,7 +495,7 @@ namespace Snake_Spiel
             // stoßen sie in einem kleinen Fenster mit HUD oder Legende zusammen.
             double panelHeight = Math.Max(LeftPanel.DesiredSize.Height, RightPanel.DesiredSize.Height);
             double freeAbovePanels = ((Stage.ActualHeight - panelHeight) / 2.0) - SnakeLogo.Margin.Top - 12.0;
-            double logoHeight = Math.Clamp(Math.Min(Stage.ActualHeight * 0.2, freeAbovePanels), 60.0, 260.0);
+            double logoHeight = Math.Clamp(Math.Min(Stage.ActualHeight * 0.18, freeAbovePanels), 0.0, 182.0);
             SnakeLogo.Height = logoHeight;
             AlLogo.Height = logoHeight;
 
@@ -536,20 +533,16 @@ namespace Snake_Spiel
             BuildGrid();
             ApplyFoodShape(force: true);
 
-            foreach (Ellipse eye in _eyes)
-            {
-                eye.Width = 6 * Scale;
-                eye.Height = 6 * Scale;
-            }
+            ApplySnakeShapes();
 
             double segmentSize = CellSize - SegmentGap;
-            foreach (Rectangle rect in _segments)
+            foreach (Path part in _segments)
             {
-                rect.Width = segmentSize;
-                rect.Height = segmentSize;
+                part.Width = segmentSize;
+                part.Height = segmentSize;
             }
 
-            foreach (Rectangle ghost in _ghosts)
+            foreach (Path ghost in _ghosts)
             {
                 ghost.Width = segmentSize;
                 ghost.Height = segmentSize;
@@ -557,21 +550,22 @@ namespace Snake_Spiel
 
             RebuildGlowSprites();
 
-            // Menü, Pause, Spielende, Einstellungen und das Hardcore-Banner wachsen mit
+            // Menü, Pause, Spielende und Einstellungen wachsen mit
             // dem Feld - über einen LayoutTransform, nicht über einen Viewbox-Zoom: die
             // Schrift wird in der Zielgröße gesetzt und bleibt scharf. Nach oben gedeckelt,
             // damit die Tafeln auf 4K nicht ins Groteske wachsen; nach unten, damit sie in
             // einem kleinen Fenster lesbar bleiben.
-            double overlayScale = Math.Clamp(Scale, 0.6, 2.5);
+            double overlayScale = Math.Min(Scale, 2.5);
             var overlayTransform = new ScaleTransform(overlayScale, overlayScale);
             overlayTransform.Freeze();
             foreach (FrameworkElement panel in new FrameworkElement[]
             {
-                MenuPanel, PausePanel, GameOverPanel, VictoryPanel, UnlockPanel, SettingsPanel, HardcoreBanner
+                PausePanel, GameOverPanel, VictoryPanel, UnlockPanel, SettingsPanel, ReadySign
             })
             {
                 panel.LayoutTransform = overlayTransform;
             }
+            MenuPanel.LayoutTransform = new ScaleTransform(Scale, Scale);
 
             Render(_state == ViewState.Running ? _clock.Alpha : 0.0);
 
@@ -592,16 +586,16 @@ namespace Snake_Spiel
             GameOver,
 
             /// <summary>
-            /// Ein Modus ist abgeschlossen und der nächste freigeschaltet. Eigener Zustand,
-            /// weil hier jede Taste ins Menü führt und nicht in einen Neustart: Der eben
-            /// geschaffte Modus ist nicht mehr spielbar.
+            /// Ein Modus ist zum ersten Mal abgeschlossen und der nächste freigeschaltet.
+            /// Eigener Zustand, weil hier jede Taste ins Menü führt und nicht in einen
+            /// Neustart: Dort ist der neue Modus schon angewählt.
             /// </summary>
             Unlocked,
             Settings
         }
 
         /// <summary>Farbsatz der Schlange: heller Kopf, dunkler Schwanz, Schein und Augen.</summary>
-        private readonly record struct SnakePalette(Color Head, Color Tail, Color Glow, Color Eye);
+        private readonly record struct SnakePalette(Color Head, Color Tail, Color Glow);
 
         /// <summary>Ein Funke: Form aus dem Pool plus Physik. Wird pro Bild weitergerechnet.</summary>
         private sealed class Particle
@@ -700,7 +694,7 @@ namespace Snake_Spiel
             EscalationStage.Hardcore => PaletteHardcore,
             EscalationStage.Impossible => PaletteImpossible,
             EscalationStage.Cursed => PaletteCursed,
-            _ => PaletteNormal
+            _ => Skins[_settings.Skin]
         };
 
         /// <summary>Läuft gerade die Stufe Verflucht?</summary>
@@ -712,8 +706,8 @@ namespace Snake_Spiel
             EscalationStage.Hardcore => "HARDCORE",
             EscalationStage.Impossible => "UNMÖGLICH",
             EscalationStage.Cursed => "VERFLUCHT",
-            _ => _difficulty.DisplayName
-        };
+            _ => _run.Arcade ? KindName.ToUpperInvariant() : _difficulty.DisplayName
+        } + (_endless ? " \u221E" : string.Empty);
 
         // ------------------------------------------------------------------
         // Schein als vorgerechnete Bilder
@@ -742,16 +736,34 @@ namespace Snake_Spiel
             double resolution,
             out double pad)
         {
+            var geometry = new RectangleGeometry(new Rect(0, 0, width, height), cornerRadius, cornerRadius);
+            geometry.Freeze();
+            return RenderGlowSprite(geometry, width, height, blurRadius, fill, color, opacity, resolution, out pad);
+        }
+
+        /// <summary>
+        /// Wie oben, aber für eine beliebige Form - Kopf, Schwanzspitze, schmale Segmente.
+        /// Die Form liegt in einem Feld von <paramref name="width"/> mal
+        /// <paramref name="height"/>; was etwas darüber hinausragt, fängt der Rand auf.
+        /// </summary>
+        private static BitmapSource RenderGlowSprite(
+            Geometry geometry,
+            double width,
+            double height,
+            double blurRadius,
+            Color fill,
+            Color color,
+            double opacity,
+            double resolution,
+            out double pad)
+        {
             pad = Math.Ceiling(blurRadius) + 2.0;
             double spriteWidth = width + (2 * pad);
             double spriteHeight = height + (2 * pad);
 
-            var shape = new Rectangle
+            var shape = new Path
             {
-                Width = width,
-                Height = height,
-                RadiusX = cornerRadius,
-                RadiusY = cornerRadius,
+                Data = geometry,
                 Fill = new SolidColorBrush(fill),
                 Effect = new DropShadowEffect
                 {
@@ -812,18 +824,15 @@ namespace Snake_Spiel
             BoardGlow.Margin = new Thickness(-boardPad);
         }
 
-        /// <summary>
-        /// Färbt Rahmen und Schein des Spielfelds passend zur Stufe. In der Stufe
-        /// Verflucht ist das keine Dekoration: Ab dort tötet die Wand, und der Spieler
-        /// muss das sehen können, ohne im Banner nachzulesen.
-        /// </summary>
+        /// <summary>Roter Rahmen für den Fluch, orange Begrenzung für die geschlossene Arena.</summary>
         private void ApplyBoardMood(EscalationStage stage)
         {
             bool cursed = stage == EscalationStage.Cursed;
 
-            Color glow = cursed ? Color.FromRgb(0xC2, 0x14, 0x1E) : (Color)FindResource("AccentColor");
+            Color glow = cursed ? Color.FromRgb(0xC2, 0x14, 0x1E) : _engine.SolidWalls ? NeonArt.Ink("FF633F") : CurrentPalette.Glow;
             Color fill = cursed ? Color.FromRgb(0x09, 0x03, 0x05) : Color.FromRgb(0x06, 0x0B, 0x13);
-            Color border = cursed ? Color.FromRgb(0x9E, 0x18, 0x22) : Color.FromRgb(0x1B, 0x42, 0x58);
+            Color border = cursed ? Color.FromRgb(0x9E, 0x18, 0x22) : _engine.SolidWalls ? NeonArt.Ink("FF7042") : Color.FromRgb(0x1B, 0x42, 0x58);
+            BuildGrid();
 
             if (_boardGlowColor == glow && _boardFill == fill)
             {
@@ -840,21 +849,25 @@ namespace Snake_Spiel
             var borderBrush = new SolidColorBrush(border);
             borderBrush.Freeze();
             BoardFrame.BorderBrush = borderBrush;
-            BoardFrame.BorderThickness = new Thickness(cursed ? 2.0 : 1.0);
+            BoardFrame.BorderThickness = new Thickness(1.0);
 
             RebuildBoardGlow();
         }
 
-        /// <summary>Holt das Segment-Sprite in dieser Farbe aus dem Vorrat oder rechnet es.</summary>
-        private BitmapSource GetSegmentSprite(Color color)
+        /// <summary>
+        /// Holt den Schein für eine Form in dieser Farbe aus dem Vorrat oder rechnet ihn.
+        /// Jede Form hat ihren eigenen - in der Stufe Verflucht ist der Schein das, was
+        /// man von der schwarzen Schlange überhaupt sieht, da muss er die Spitze zeigen.
+        /// </summary>
+        private BitmapSource GetSegmentSprite(Color color, Piece piece)
         {
-            if (!_segmentSpriteCache.TryGetValue(color, out BitmapSource? sprite))
+            if (!_segmentSpriteCache.TryGetValue((color, piece), out BitmapSource? sprite))
             {
                 double size = CellSize - SegmentGap;
                 sprite = RenderGlowSprite(
-                    size, size, 8.0 * Scale, SnakeGlowRadius * Scale, color, color, SnakeGlowOpacity,
+                    _pieceShapes[(int)piece], size, size, SnakeGlowRadius * Scale, color, color, SnakeGlowOpacity,
                     _spriteDeviceScale, out _segmentSpritePad);
-                _segmentSpriteCache[color] = sprite;
+                _segmentSpriteCache[(color, piece)] = sprite;
             }
 
             return sprite;
@@ -864,37 +877,41 @@ namespace Snake_Spiel
         private void ApplyGlowColor(Color color)
         {
             _glowColor = color;
-            _segmentSprite = GetSegmentSprite(color);
-
-            double glowSize = CellSize - SegmentGap + (2 * _segmentSpritePad);
-            foreach (Image glow in _segmentGlows)
+            for (int i = 0; i < PieceCount; i++)
             {
-                glow.Source = _segmentSprite;
-                glow.Width = glowSize;
-                glow.Height = glowSize;
+                _pieceGlows[i] = GetSegmentSprite(color, (Piece)i);
             }
 
-            foreach (Image glow in _ghostGlows)
+            double glowSize = CellSize - SegmentGap + (2 * _segmentSpritePad);
+            foreach (Image glow in _segmentGlows.Concat(_ghostGlows))
             {
-                glow.Source = _segmentSprite;
+                glow.Source = _pieceGlows[(int)(glow.Tag is Piece piece ? piece : Piece.Body)];
                 glow.Width = glowSize;
                 glow.Height = glowSize;
             }
         }
 
         /// <summary>Legt ein Schein-Bild für ein Segment oder Spiegelbild an - unter allem anderen.</summary>
-        private Image CreateGlowImage(TranslateTransform offset)
+        private Image CreateGlowImage(out TranslateTransform offset, out RotateTransform turn)
         {
+            offset = new TranslateTransform();
+            turn = new RotateTransform();
+
+            var group = new TransformGroup();
+            group.Children.Add(turn);
+            group.Children.Add(offset);
+
             double glowSize = CellSize - SegmentGap + (2 * _segmentSpritePad);
             var image = new Image
             {
-                Source = _segmentSprite,
+                Source = _pieceGlows[(int)Piece.Body],
                 Stretch = Stretch.Fill,
                 Width = glowSize,
                 Height = glowSize,
                 IsHitTestVisible = false,
                 Visibility = Visibility.Collapsed,
-                RenderTransform = offset
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = group
             };
 
             Canvas.SetZIndex(image, -10);
@@ -906,237 +923,241 @@ namespace Snake_Spiel
         // Aufbau der statischen Grafik
         // ------------------------------------------------------------------
 
-        /// <summary>Zeichnet das Hintergrundraster - beim Start und bei jeder neuen Zellgröße.</summary>
-        private void BuildGrid()
+        private void BuildHead()
         {
-            var lineBrush = (Brush)FindResource("GridLineBrush");
-            GridCanvas.Children.Clear();
+            _head = new HeadVisual(_headBump);
+            _headGhost = new HeadVisual(_headBump);
 
-            for (int x = 1; x < Columns; x++)
+            foreach (HeadVisual head in new[] { _head, _headGhost })
             {
-                GridCanvas.Children.Add(new Line
-                {
-                    X1 = x * CellSize,
-                    X2 = x * CellSize,
-                    Y1 = 0,
-                    Y2 = Rows * CellSize,
-                    Stroke = lineBrush,
-                    StrokeThickness = 1
-                });
+                Canvas.SetZIndex(head.Root, 100);
+                SnakeCanvas.Children.Add(head.Root);
             }
 
-            for (int y = 1; y < Rows; y++)
-            {
-                GridCanvas.Children.Add(new Line
-                {
-                    X1 = 0,
-                    X2 = Columns * CellSize,
-                    Y1 = y * CellSize,
-                    Y2 = y * CellSize,
-                    Stroke = lineBrush,
-                    StrokeThickness = 1
-                });
-            }
+            var tongue = new SolidColorBrush(TongueColor);
+            tongue.Freeze();
+            _head.Tongue.Stroke = tongue;
+            _headGhost.Tongue.Stroke = tongue;
+
+            ApplySnakeShapes();
         }
 
-        /// <summary>Futter als pulsierender Neonpunkt.</summary>
-        private void BuildFood()
+        /// <summary>Rechnet alle Formen der Schlange für die aktuelle Segmentgröße.</summary>
+        private void ApplySnakeShapes()
         {
-            var fill = new RadialGradientBrush
-            {
-                GradientStops = new GradientStopCollection
-                {
-                    new GradientStop(Color.FromRgb(0xFF, 0xD9, 0xF4), 0.0),
-                    new GradientStop(Color.FromRgb(0xFF, 0x4F, 0xD8), 0.55),
-                    new GradientStop(Color.FromRgb(0xC0, 0x1C, 0x9C), 1.0)
-                }
-            };
-
-            fill.Freeze();
-            _foodFill = fill;
-
-            // Ein Path statt einer Ellipse: In der Stufe Verflucht ist das Futter kein
-            // Kreis, sondern ein Grabstein. Form, Füllung und Schein wechseln mit der
-            // Stufe (ApplyFoodShape); Puls, Pop und Deckkraft bleiben davon unberührt.
-            _food = new Path
-            {
-                Fill = fill,
-                RenderTransformOrigin = new Point(0.5, 0.5)
-            };
-
-            // Dauerpuls und Erscheinen-Pop laufen getrennt, damit sie sich nicht
-            // gegenseitig die Animation wegnehmen.
-            var scale = new ScaleTransform(1.0, 1.0);
-            var group = new TransformGroup();
-            group.Children.Add(scale);
-            group.Children.Add(_foodPop);
-            _food.RenderTransform = group;
-
-            // Der Schein teilt sich die Transformgruppe mit dem Futter: beide sind um
-            // dieselbe Mitte zentriert, also pulsen und poppen sie gemeinsam.
-            _foodGlow = new Image
-            {
-                Stretch = Stretch.Fill,
-                IsHitTestVisible = false,
-                RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = group
-            };
-
-            FoodCanvas.Children.Add(_foodGlow);
-            FoodCanvas.Children.Add(_food);
-
-            var pulse = new DoubleAnimation
-            {
-                From = 0.82,
-                To = 1.12,
-                Duration = TimeSpan.FromMilliseconds(650),
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            };
-
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
-        }
-
-        /// <summary>
-        /// Gibt dem Futter seine Form: sonst ein Kreis, in der Stufe Verflucht ein
-        /// Grabstein. Setzt die Geometrie, den Umriss und den passenden Schein - und
-        /// tut nichts, wenn sich weder Stufe noch Zellgröße geändert haben.
-        /// Der Farbverlauf bleibt in beiden Fällen derselbe: Das Futter muss auffindbar
-        /// bleiben. Auf einem fast schwarzen Feld mit einer fast schwarzen Schlange
-        /// wäre ein grauer Stein keine Herausforderung mehr, sondern eine Zumutung.
-        /// </summary>
-        private void ApplyFoodShape(bool force = false)
-        {
-            bool grave = CursedStage;
-
-            if (!force && grave == _foodIsGrave)
+            if (_head == null)
             {
                 return;
             }
 
-            _foodIsGrave = grave;
-
-            Color glowColor;
-            double glowRadius;
-            double glowOpacity;
-
-            if (grave)
+            double size = CellSize - SegmentGap;
+            for (int i = 0; i < PieceCount; i++)
             {
-                _foodWidth = Math.Round(CellSize * GravestoneWidth);
-                _foodHeight = Math.Round(CellSize * GravestoneHeight);
-                _food.Data = BuildGravestoneGeometry(_foodWidth, _foodHeight);
-
-                // Genau der Stein, der hier einmal als Hindernis stand: Steinkörper,
-                // roter Rand, das Kreuz als Loch, durch das der Schein leuchtet.
-                var body = new SolidColorBrush(GravestoneBody);
-                body.Freeze();
-                _food.Fill = body;
-
-                var edge = new SolidColorBrush(GravestoneEdge);
-                edge.Freeze();
-                _food.Stroke = edge;
-                _food.StrokeThickness = Math.Max(1.0, 1.4 * Scale);
-
-                glowColor = PaletteCursed.Glow;
-                glowRadius = SnakeGlowRadius * 0.8 * Scale;
-                glowOpacity = 0.55;
-            }
-            else
-            {
-                _foodWidth = CellSize - (8 * Scale);
-                _foodHeight = _foodWidth;
-
-                var circle = new EllipseGeometry(new Rect(0, 0, _foodWidth, _foodHeight));
-                circle.Freeze();
-                _food.Data = circle;
-                _food.Fill = _foodFill;
-                _food.Stroke = null;
-                _food.StrokeThickness = 0.0;
-
-                glowColor = (Color)FindResource("FoodColor");
-                glowRadius = FoodGlowRadius * Scale;
-                glowOpacity = FoodGlowOpacity;
+                _pieceShapes[i] = BuildPieceGeometry((Piece)i, size, 13 * Scale);
             }
 
-            _foodGlow.Source = RenderGlowSprite(
-                _foodWidth, _foodHeight, _foodWidth / 2.0, glowRadius,
-                glowColor, glowColor, glowOpacity, _spriteDeviceScale, out _foodGlowPad);
-            _foodGlow.Width = _foodWidth + (2 * _foodGlowPad);
-            _foodGlow.Height = _foodHeight + (2 * _foodGlowPad);
+            Geometry tongue = BuildTongueGeometry(size);
+            double tongueWidth = Math.Max(1.5, 0.065 * size);
+
+            foreach (HeadVisual head in new[] { _head, _headGhost })
+            {
+                head.Root.Width = size;
+                head.Root.Height = size;
+                head.Shape.Data = _pieceShapes[(int)Piece.Head];
+                head.Jaw.Data = Geometry.Parse("M0.81,0.5 Q0.91,0.35 1.04,0.33 Q1.15,0.5 1.04,0.67 Q0.91,0.65 0.81,0.5Z").Clone();
+                head.Jaw.Data.Transform = new ScaleTransform(size, size);
+
+                head.Tongue.Data = tongue;
+                head.Tongue.StrokeThickness = tongueWidth;
+            }
         }
 
-        // ------------------------------------------------------------------
-        // Grabsteinform - seit dem Spieltest nur noch die Form des Futters
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// Die Silhouette eines Grabsteins: unten rechteckig, oben ein Halbkreis.
-        /// Das Kreuz ist kein zweites Element, sondern ein Loch - beide Figuren liegen
-        /// in derselben Gruppe mit <see cref="FillRule.EvenOdd"/>. Dadurch scheint der
-        /// rote Schein, der hinter dem Stein liegt, durch das Kreuz hindurch, und es
-        /// bleibt ein einziges Element pro Stein.
-        /// </summary>
-        private static Geometry BuildGravestoneGeometry(double width, double height)
+        /// <summary>Welche Form ein Stück der Schlange hat. Alle liegen in einem Quadrat
+        /// von Segmentgröße und schauen nach rechts; gedreht wird beim Zeichnen.</summary>
+        private enum Piece
         {
-            double radius = width / 2.0;
+            Body,
+            Taper90,
+            Taper75,
+            Taper60,
+            Tip,
+            Head
+        }
 
-            var stone = new PathFigure { StartPoint = new Point(0, height), IsClosed = true };
-            stone.Segments.Add(new LineSegment(new Point(0, radius), true));
-            stone.Segments.Add(new ArcSegment(
-                new Point(width, radius), new Size(radius, radius), 0, false, SweepDirection.Clockwise, true));
-            stone.Segments.Add(new LineSegment(new Point(width, height), true));
+        private const int PieceCount = 6;
 
-            // Kreuz, mittig im Schaft
-            double arm = width * 0.42;
-            double thick = width * 0.15;
-            double centerX = width / 2.0;
-            double centerY = height * 0.52;
-
-            var cross = new PathFigure { StartPoint = new Point(centerX - (thick / 2), centerY - (arm / 2)), IsClosed = true };
-            foreach (Point point in new[]
+        /// <summary>Kopf vorn, Spitze hinten, davor drei schmaler werdende Segmente.</summary>
+        private static Piece PieceFor(int index, int length)
+        {
+            if (index == 0)
             {
-                new Point(centerX - (thick / 2), centerY - (arm / 4)),
-                new Point(centerX - (arm / 2), centerY - (arm / 4)),
-                new Point(centerX - (arm / 2), centerY + (thick / 2) - (arm / 4)),
-                new Point(centerX - (thick / 2), centerY + (thick / 2) - (arm / 4)),
-                new Point(centerX - (thick / 2), centerY + (arm / 2)),
-                new Point(centerX + (thick / 2), centerY + (arm / 2)),
-                new Point(centerX + (thick / 2), centerY + (thick / 2) - (arm / 4)),
-                new Point(centerX + (arm / 2), centerY + (thick / 2) - (arm / 4)),
-                new Point(centerX + (arm / 2), centerY - (arm / 4)),
-                new Point(centerX + (thick / 2), centerY - (arm / 4)),
-                new Point(centerX + (thick / 2), centerY - (arm / 2))
-            })
-            {
-                cross.Segments.Add(new LineSegment(point, true));
+                return Piece.Head;
             }
 
-            var geometry = new PathGeometry { FillRule = FillRule.EvenOdd };
-            geometry.Figures.Add(stone);
-            geometry.Figures.Add(cross);
+            return (length - 1 - index) switch
+            {
+                0 => Piece.Tip,
+                1 => Piece.Taper60,
+                2 => Piece.Taper75,
+                3 => Piece.Taper90,
+                _ => Piece.Body
+            };
+        }
+
+        private static Geometry BuildPieceGeometry(Piece piece, double size, double cornerRadius)
+        {
+            Geometry geometry = piece switch
+            {
+                Piece.Head => BuildHeadGeometry(size),
+                Piece.Tip => BuildTipGeometry(size),
+                Piece.Taper90 => BuildTaperGeometry(size, TaperWidths[0], cornerRadius),
+                Piece.Taper75 => BuildTaperGeometry(size, TaperWidths[1], cornerRadius),
+                Piece.Taper60 => BuildTaperGeometry(size, TaperWidths[2], cornerRadius),
+                _ => new RectangleGeometry(new Rect(0, 0, size, size), cornerRadius, cornerRadius)
+            };
+
+            if (!geometry.IsFrozen)
+            {
+                geometry.Freeze();
+            }
+
+            return geometry;
+        }
+
+        /// <summary>Ein Segment, quer zur Laufrichtung auf <paramref name="width"/> verschmälert.</summary>
+        private static Geometry BuildTaperGeometry(double size, double width, double cornerRadius)
+        {
+            double height = size * width;
+            double radius = Math.Min(cornerRadius, height / 2.0);
+            return new RectangleGeometry(new Rect(0, (size - height) / 2.0, size, height), radius, radius);
+        }
+
+        /// <summary>
+        /// Die Schwanzspitze: vorn so breit wie das Segment davor sich verjüngt, hinten
+        /// ein Punkt. Die Seiten sind leicht nach innen gewölbt - das macht einen Stachel
+        /// daraus statt eines Dreiecks.
+        /// </summary>
+        private static Geometry BuildTipGeometry(double size)
+        {
+            Point P(double x, double y) => new(x * size, y * size);
+            double half = TipWidth / 2.0;
+            double upper = 0.5 - half;
+            double lower = 0.5 + half;
+
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext context = geometry.Open())
+            {
+                context.BeginFigure(P(0.80, upper), isFilled: true, isClosed: true);
+                context.BezierTo(P(0.95, upper), P(1.00, upper + 0.05), P(1.00, upper + 0.15), true, true);
+                context.LineTo(P(1.00, lower - 0.15), true, true);
+                context.BezierTo(P(1.00, lower - 0.05), P(0.95, lower), P(0.80, lower), true, true);
+                context.BezierTo(P(0.55, lower), P(0.25, 0.62), P(0.00, 0.50), true, false);
+                context.BezierTo(P(0.25, 0.38), P(0.55, upper), P(0.80, upper), true, false);
+            }
+
+            return geometry;
+        }
+
+        /// <summary>
+        /// Die gespaltene Zunge, ausgefahren, mit Blick nach rechts: ein Stiel aus dem
+        /// Maul und zwei Spitzen. Eingefahren wird sie nach hinten unter den Kopf geschoben.
+        /// </summary>
+        private static Geometry BuildTongueGeometry(double size)
+        {
+            Point P(double x, double y) => new(x * size, y * size);
+
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext context = geometry.Open())
+            {
+                context.BeginFigure(P(0.70, 0.50), isFilled: false, isClosed: false);
+                context.LineTo(P(1.20, 0.50), true, true);
+                context.LineTo(P(1.34, 0.42), true, true);
+                context.BeginFigure(P(1.20, 0.50), isFilled: false, isClosed: false);
+                context.LineTo(P(1.34, 0.58), true, true);
+            }
+
             geometry.Freeze();
             return geometry;
         }
 
-        /// <summary>Zwei Augen auf dem Kopf - kostet nichts, sieht aber lebendig aus.</summary>
-        private void BuildEyes()
+        /// <summary>
+        /// Umriss des Kopfs mit Blick nach rechts, in Anteilen der Segmentgröße. Die
+        /// Kiefer stehen ein paar Prozent über das Segment hinaus (bis -0,07 und 1,07),
+        /// das bleibt im Spalt zwischen den Zellen. Gedreht wird später als Ganzes.
+        /// </summary>
+        private static Geometry BuildHeadGeometry(double size)
         {
-            for (int i = 0; i < _eyes.Length; i++)
+            Point P(double x, double y) => new(x * size, y * size);
+
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext context = geometry.Open())
             {
-                _eyeOffsets[i] = new TranslateTransform();
-                _eyes[i] = new Ellipse
+                context.BeginFigure(P(0.00, 0.06), isFilled: true, isClosed: true);
+                context.BezierTo(P(0.05, -0.02), P(0.16, -0.07), P(0.30, -0.07), true, true); // Hals -> Kiefer
+                context.BezierTo(P(0.56, -0.07), P(0.84, 0.10), P(0.95, 0.32), true, true);   // Kiefer -> Schnauze
+                context.BezierTo(P(1.05, 0.40), P(1.05, 0.60), P(0.95, 0.68), true, true);    // Schnauzenspitze
+                context.BezierTo(P(0.84, 0.90), P(0.56, 1.07), P(0.30, 1.07), true, true);
+                context.BezierTo(P(0.16, 1.07), P(0.05, 1.02), P(0.00, 0.94), true, true);
+                context.BezierTo(P(-0.02, 0.70), P(-0.02, 0.30), P(0.00, 0.06), true, true);  // Hinterkopf
+            }
+
+            geometry.Freeze();
+            return geometry;
+        }
+
+        /// <summary>Drehwinkel des Kopfs: 0 Grad schaut nach rechts.</summary>
+        private static double HeadAngle(Direction direction) => direction switch
+        {
+            Direction.Down => 90.0,
+            Direction.Left => 180.0,
+            Direction.Up => -90.0,
+            _ => 0.0
+        };
+
+        /// <summary>Kopf samt Augen als ein Stück: drehen, beim Zubeißen anschwellen, verschieben.</summary>
+        private sealed class HeadVisual
+        {
+            public HeadVisual(ScaleTransform bump)
+            {
+                Root = new Canvas
                 {
-                    Width = 6 * Scale,
-                    Height = 6 * Scale,
-                    Fill = new SolidColorBrush(Color.FromRgb(0x04, 0x14, 0x1C)),
-                    RenderTransform = _eyeOffsets[i]
+                    IsHitTestVisible = false,
+                    RenderTransformOrigin = new Point(0.5, 0.5),
+                    Visibility = Visibility.Collapsed
                 };
 
-                Canvas.SetZIndex(_eyes[i], 100);
-                SnakeCanvas.Children.Add(_eyes[i]);
+                // Die Zunge liegt unter dem Kopf - eingefahren verdeckt er sie ganz.
+                Tongue.StrokeStartLineCap = PenLineCap.Round;
+                Tongue.StrokeEndLineCap = PenLineCap.Round;
+                Tongue.StrokeLineJoin = PenLineJoin.Round;
+                Tongue.RenderTransform = TongueSlide;
+                Tongue.Visibility = Visibility.Collapsed;
+                Root.Children.Add(Tongue);
+
+                Root.Children.Add(Shape);
+                Root.Children.Add(Jaw);
+
+                var group = new TransformGroup();
+                group.Children.Add(Turn);
+                group.Children.Add(new ScaleTransform(1.09, 1.09));
+                group.Children.Add(bump);
+                group.Children.Add(Offset);
+                Root.RenderTransform = group;
             }
+
+            public Canvas Root { get; }
+
+            public Path Shape { get; } = new();
+
+            public Path Jaw { get; } = new() { Fill = NeonArt.Paint("74163F"), Visibility = Visibility.Collapsed };
+
+            public Path Tongue { get; } = new();
+
+            public TranslateTransform TongueSlide { get; } = new();
+
+            public RotateTransform Turn { get; } = new();
+
+            public TranslateTransform Offset { get; } = new();
         }
 
         // ------------------------------------------------------------------
@@ -1267,18 +1288,13 @@ namespace Snake_Spiel
             _introBuilt = true;
 
             double resolution = DeviceScale;
-            var accent = (Color)FindResource("AccentColor");
-            var food = (Color)FindResource("FoodColor");
+            SnakePalette palette = Skins[_settings.Skin];
 
             // Titel und Untertitel
             double titleSize = Math.Clamp(height * 0.17, 54.0, 190.0);
-            IntroTitle.Source = RenderTextSprite(
-                Spread("SNAKE", " "),
-                titleSize,
-                Color.FromRgb(0xEC, 0xFF, 0xFD),
-                accent,
-                titleSize * 0.38,
-                resolution);
+            IntroTitle.Source = NeonArt.TitleImage();
+            IntroTitle.Width = Math.Min(width * .86, titleSize * 5.2);
+            IntroTitle.Stretch = Stretch.Uniform;
 
             double subtitleSize = Math.Clamp(titleSize * 0.205, 13.0, 42.0);
             IntroSubtitle.Source = RenderTextSprite(
@@ -1294,53 +1310,35 @@ namespace Snake_Spiel
             IntroCanvas.Children.Clear();
             _introBody.Clear();
 
+            _introSegmentPad = _introSegmentSize;
             for (int i = IntroSegments - 1; i >= 0; i--)
             {
-                double fade = 1.0 - ((double)i / IntroSegments * 0.65);
-                Color fill = i == 0
-                    ? Color.FromRgb(0xD8, 0xFF, 0xFA)
-                    : Color.FromRgb(
-                        (byte)(accent.R * fade),
-                        (byte)(accent.G * fade),
-                        (byte)(accent.B * fade));
-
-                BitmapSource sprite = RenderGlowSprite(
-                    _introSegmentSize,
-                    _introSegmentSize,
-                    _introSegmentSize * 0.34,
-                    _introSegmentSize * (i == 0 ? 1.1 : 0.75),
-                    fill,
-                    accent,
-                    i == 0 ? 1.0 : 0.75,
-                    resolution,
-                    out double pad);
-
-                _introSegmentPad = pad;
-                var image = new Image { Source = sprite, Stretch = Stretch.None, IsHitTestVisible = false };
+                double size = _introSegmentSize;
+                var shape = BuildPieceGeometry(PieceFor(i, IntroSegments), size, .38 * size);
+                var brush = NeonArt.ScaleBrush(Lerp(palette.Head, palette.Tail, (double)i / IntroSegments),
+                    palette.Glow, i == 0, i % 2 == 0, false);
+                var image = IntroSprite(size, shape, brush, palette.Glow);
                 IntroCanvas.Children.Add(image);
                 _introBody.Insert(0, image);
             }
 
-            // Futter
-            double foodSize = _introSegmentSize * 0.8;
-            _introFoodShape = new Image
-            {
-                Source = RenderGlowSprite(
-                    foodSize,
-                    foodSize,
-                    foodSize / 2.0,
-                    foodSize * 1.5,
-                    food,
-                    food,
-                    1.0,
-                    resolution,
-                    out double foodPad),
-                Stretch = Stretch.None,
-                IsHitTestVisible = false
-            };
-
-            _introFoodPad = foodPad;
+            _introFoodPad = _introSegmentSize;
+            _introFoodShape = IntroSprite(_introSegmentSize, new RectangleGeometry(new Rect(0,0,_introSegmentSize,_introSegmentSize)),
+                NeonArt.FruitBrushes[0], NeonArt.FruitColors[0]);
             IntroCanvas.Children.Add(_introFoodShape);
+        }
+
+        private static Image IntroSprite(double size, Geometry shape, Brush fill, Color light)
+        {
+            var drawing = new DrawingGroup();
+            using (var d = drawing.Open())
+            {
+                d.DrawEllipse(NeonArt.Halo(light), null, new Point(size/2, size/2), size*1.5, size*1.5);
+                d.DrawGeometry(fill, null, shape);
+            }
+            drawing.Freeze();
+            return new Image { Source = new DrawingImage(drawing), Stretch = Stretch.Fill, Width = size*3, Height = size*3,
+                RenderTransformOrigin = new Point(.5,.5), RenderTransform = new RotateTransform(), IsHitTestVisible = false };
         }
 
         /// <summary>
@@ -1385,6 +1383,7 @@ namespace Snake_Spiel
 
                 Image segment = _introBody[i];
                 segment.Opacity = bodyOpacity;
+                ((RotateTransform)segment.RenderTransform).Angle = 16 * Math.Cos(x / width * Math.PI * 5.0);
                 Canvas.SetLeft(segment, x - (_introSegmentSize / 2.0) - _introSegmentPad);
                 Canvas.SetTop(segment, y - (_introSegmentSize / 2.0) - _introSegmentPad);
             }
@@ -1392,7 +1391,7 @@ namespace Snake_Spiel
             // Futter pulst, bis es gefressen wird
             if (_introFoodShape != null)
             {
-                double foodSize = _introSegmentSize * 0.8;
+                double foodSize = _introSegmentSize;
                 double foodX = width * 0.5;
                 double foodY = middle + (Math.Sin(foodX / width * Math.PI * 5.0) * height * 0.035);
                 _introFoodShape.Opacity = bodyOpacity;
@@ -1406,11 +1405,11 @@ namespace Snake_Spiel
                 _introImpactDone = true;
                 double foodX = width * 0.5;
                 double foodY = middle + (Math.Sin(0.5 * Math.PI * 5.0) * height * 0.035);
-                SpawnIntroSparks(foodX, foodY, 64, height);
+                if (!_settings.ReducedMotion) SpawnIntroSparks(foodX, foodY, 64, height);
                 Shake(DeathShakePixels * 0.8, 320.0);
             }
 
-            IntroFlash.Opacity = _introImpactDone
+            IntroFlash.Opacity = _introImpactDone && !_settings.ReducedMotion
                 ? Math.Max(0.0, 0.85 - ((t - SoundBank.IntroTimeline.Impact) / 0.34)) * 0.85
                 : 0.0;
 
@@ -1420,6 +1419,7 @@ namespace Snake_Spiel
             double titleScale = titleIn < 1.0
                 ? 2.7 - (1.7 * EaseOutBack(titleIn))
                 : 1.0 + (0.012 * Math.Sin((t - SoundBank.IntroTimeline.Title) * 2.6));
+            if (_settings.ReducedMotion) titleScale = 1;
             IntroTitleScale.ScaleX = titleScale;
             IntroTitleScale.ScaleY = titleScale;
 
@@ -1511,7 +1511,7 @@ namespace Snake_Spiel
             Color[] colors =
             {
                 (Color)FindResource("AccentColor"),
-                (Color)FindResource("FoodColor"),
+                NeonArt.FruitColors[0],
                 Colors.White
             };
 
@@ -1656,6 +1656,7 @@ namespace Snake_Spiel
             StopLoop();
             CancelDeathSequence();
             _state = ViewState.Menu;
+            SetKeys(menu: true);
 
             // Läuft die Menümusik schon (Rückweg aus den Einstellungen), läuft sie
             // einfach weiter; nach einem Spiel oder beim Start wird sie neu angesetzt.
@@ -1670,8 +1671,7 @@ namespace Snake_Spiel
             // gerade dran ist.
             UpdateMenuForProgress();
 
-            _engine.Reset();
-            ResetRules(_difficulty);
+            ResetRules();
             _clock.Reset();
             _lastLevel = 1;
             _stage = EscalationStage.Normal;
@@ -1689,36 +1689,38 @@ namespace Snake_Spiel
             }
         }
 
-        private void StartGame(Difficulty difficulty)
+        /// <summary>Startet, was im Menü angewählt ist - Modus samt Endlos-Schalter.</summary>
+        private void StartGame()
         {
             CancelDeathSequence();
 
-            _difficulty = difficulty;
+            TakeSelection();
             _state = ViewState.Running;
+            SetKeys(menu: false);
             _lastLevel = 1;
 
             _stage = EscalationStage.Normal;
-            _engine.Reset();
-            ResetRules(difficulty);
+            ResetRules();
             ApplyPalette();
             HardcoreBanner.Opacity = 0;
 
-            _recordAtStart = _highScores.GetHighScore(difficulty.Key);
+            _recordAtStart = _highScores.GetHighScore(ScoreKey);
             _recordAnnounced = false;
             _fastForwarded = false;
+            ResetTongue();
 
-            ModeText.Text = difficulty.DisplayName;
             HideOverlay();
 
             UpdateHud();
             Render(0.0);
 
-            _clock.IntervalMs = difficulty.IntervalFor(0);
+            _clock.IntervalMs = Interval;
             _clock.Reset();
             StartLoop();
 
             _sounds.PlayEffect(SoundEngine.EffectStart);
-            _sounds.CrossfadeMusic(difficulty.Key, MusicFadeSeconds);
+            _sounds.CrossfadeMusic(RoundMusic, MusicFadeSeconds);
+            SetReady(_run.Arcade ? 2000 : 0);
         }
 
         private void TogglePause()
@@ -1727,7 +1729,10 @@ namespace Snake_Spiel
             {
                 StopLoop();
                 _sounds.PauseMusic();
+                _turboHeld = false;
                 _state = ViewState.Paused;
+                PauseInfo.Text = $"{CurrentModeName}   ·   {Points} Punkte   ·   Länge {_engine.Snake.Count}";
+                Render(_clock.Alpha); // zieht eine gerade ausgefahrene Zunge ein
                 Overlay.Background = OverlaySoft;
                 ShowOnlyPanel(PausePanel);
             }
@@ -1743,6 +1748,7 @@ namespace Snake_Spiel
         /// <summary>Zeigt genau eine Tafel im Overlay und blendet das Overlay ein.</summary>
         private void ShowOnlyPanel(UIElement panel)
         {
+            ReadySign.Visibility = Visibility.Collapsed;
             MenuPanel.Visibility = ReferenceEquals(panel, MenuPanel) ? Visibility.Visible : Visibility.Collapsed;
             PausePanel.Visibility = ReferenceEquals(panel, PausePanel) ? Visibility.Visible : Visibility.Collapsed;
             GameOverPanel.Visibility = ReferenceEquals(panel, GameOverPanel) ? Visibility.Visible : Visibility.Collapsed;
@@ -1750,14 +1756,12 @@ namespace Snake_Spiel
             UnlockPanel.Visibility = ReferenceEquals(panel, UnlockPanel) ? Visibility.Visible : Visibility.Collapsed;
             SettingsPanel.Visibility = ReferenceEquals(panel, SettingsPanel) ? Visibility.Visible : Visibility.Collapsed;
 
-            // Der Zurücksetzen-Knopf gehört zum Menü, steht aber außerhalb der Tafel,
-            // damit er unten an der Kante klebt.
-            ResetProgressButton.Visibility = ReferenceEquals(panel, MenuPanel) ? Visibility.Visible : Visibility.Collapsed;
             Overlay.Visibility = Visibility.Visible;
         }
 
         private void HideOverlay()
         {
+            SetReady(_readyMs);
             Overlay.Visibility = Visibility.Collapsed;
             MenuPanel.Visibility = Visibility.Collapsed;
             PausePanel.Visibility = Visibility.Collapsed;
@@ -1765,18 +1769,15 @@ namespace Snake_Spiel
             VictoryPanel.Visibility = Visibility.Collapsed;
             UnlockPanel.Visibility = Visibility.Collapsed;
             SettingsPanel.Visibility = Visibility.Collapsed;
-            ResetProgressButton.Visibility = Visibility.Collapsed;
         }
 
-        /// <summary>
-        /// Setzt alle Sonderregeln auf den Anfangszustand: offene Wände, kein Verhungern,
-        /// kein Verfall - und trägt das Ziel des Grads ein. Muss bei jedem Neustart und
-        /// beim Weg ins Menü laufen, sonst schleppt der nächste Lauf den Fluch mit.
-        /// </summary>
-        private void ResetRules(Difficulty difficulty)
+        private void ResetRules()
         {
-            _engine.FoodLifetimeTicks = 0;
-            _engine.WinFoodCount = difficulty.WinFoodCount;
+            _turboHeld = false;
+            SetReady(0);
+            _engine = _run.CreateBoard();
+            _engine.WinFoodCount = _run.Arcade ? 0 : _difficulty.GoalFoodCount(_endless);
+            _fastForwarded = false;
         }
 
         /// <summary>Färbt Schlange, Schein und Punktestand passend zum Zustand ein.</summary>
@@ -1792,19 +1793,6 @@ namespace Snake_Spiel
             accent.Freeze();
             ScoreText.Foreground = accent;
 
-            ApplyEyeColor(palette.Eye);
-        }
-
-        /// <summary>Färbt die Augen um - rot in der Stufe Verflucht, grau im Tod.</summary>
-        private void ApplyEyeColor(Color color)
-        {
-            var brush = new SolidColorBrush(color);
-            brush.Freeze();
-
-            foreach (Ellipse pupil in _eyes)
-            {
-                pupil.Fill = brush;
-            }
         }
 
         /// <summary>
@@ -1818,36 +1806,37 @@ namespace Snake_Spiel
             ApplyPalette();
             UpdateFoodLifetime();
 
+
             if (stage == EscalationStage.Cursed)
             {
                 _sounds.PlayEffect(SoundEngine.EffectCursed);
-                _sounds.StartMusic(SoundBank.CursedKey);
+                _sounds.CrossfadeMusic(RoundMusic, MusicFadeSeconds);
 
                 HardcoreBannerTitle.Text = "VERFLUCHT";
                 HardcoreBannerTitle.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x2E, 0x2E));
                 HardcoreBannerGlow.Color = Color.FromRgb(0xC2, 0x14, 0x1E);
                 HardcoreBannerText.Text =
-                    "Die Schlange verschwindet im Dunkel · das Futter liegt in Gräbern und vergeht nach 1,75 s";
+                    "Finde den Grabstein im Dunkeln.";
             }
             else if (stage == EscalationStage.Impossible)
             {
                 _sounds.PlayEffect(SoundEngine.EffectImpossible);
-                _sounds.StartMusic(SoundBank.ImpossibleKey);
+                _sounds.CrossfadeMusic(RoundMusic, MusicFadeSeconds);
 
                 HardcoreBannerTitle.Text = "UNMÖGLICH";
                 HardcoreBannerTitle.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x5B, 0x4C));
                 HardcoreBannerGlow.Color = Color.FromRgb(0xFF, 0x2A, 0x1C);
-                HardcoreBannerText.Text = "Das Futter ist nach zwei Sekunden wieder weg";
+                HardcoreBannerText.Text = "Die Frucht wechselt noch schneller den Platz.";
             }
             else
             {
                 _sounds.PlayEffect(SoundEngine.EffectHardcore);
-                _sounds.StartMusic(SoundBank.HardcoreKey);
+                _sounds.CrossfadeMusic(RoundMusic, MusicFadeSeconds);
 
                 HardcoreBannerTitle.Text = "HARDCORE";
                 HardcoreBannerTitle.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x3D));
                 HardcoreBannerGlow.Color = Color.FromRgb(0xFF, 0x6A, 0x1F);
-                HardcoreBannerText.Text = "Das Futter bleibt nur noch drei Sekunden liegen";
+                HardcoreBannerText.Text = "Die Frucht wechselt jetzt ihren Platz.";
             }
 
             var fade = new DoubleAnimationUsingKeyFrames();
@@ -1963,8 +1952,14 @@ namespace Snake_Spiel
 
             if (_state == ViewState.Running)
             {
-                int steps = _clock.Advance(elapsedMs);
-                for (int i = 0; i < steps; i++)
+                double available = elapsedMs;
+                if (_readyMs > 0)
+                {
+                    available = Math.Max(0, elapsedMs - _readyMs);
+                    SetReady(_readyMs - elapsedMs);
+                }
+                _clock.Accumulate(available);
+                while (_clock.TakeStep())
                 {
                     if (!RunStep())
                     {
@@ -1973,7 +1968,11 @@ namespace Snake_Spiel
                 }
             }
 
-            UpdateEffects(elapsedMs);
+            if (_state is ViewState.Running or ViewState.GameOver or ViewState.Intro or ViewState.Unlocked)
+            {
+                UpdateEffects(elapsedMs);
+                UpdateBites(elapsedMs);
+            }
 
             if (_state == ViewState.Intro)
             {
@@ -1983,11 +1982,13 @@ namespace Snake_Spiel
 
             if (_state == ViewState.Running)
             {
+                UpdateTongue(elapsedMs);
                 Render(_clock.Alpha);
             }
-            else if (!EffectsActive && !_diagnosticsVisible)
+            else if (!_diagnosticsVisible && (_state is not (ViewState.GameOver or ViewState.Unlocked) || !EffectsActive))
             {
-                // Nach dem Tod läuft die Schleife nur noch für Funken und Beben weiter.
+                // Auf Ergebnistafeln nur die letzten Funken auslaufen lassen. In der Pause
+                // bleiben laufende Effekte stehen, auch nach dem Ausschalten der Messanzeige.
                 StopLoop();
             }
         }
@@ -1995,79 +1996,80 @@ namespace Snake_Spiel
         /// <summary>Genau ein Logikschritt samt Folgen. False, wenn das Spiel damit endet.</summary>
         private bool RunStep()
         {
-            StepResult result = _engine.Step();
-
-            switch (result)
+            if (_state != ViewState.Running || _engine.IsFinished) return false;
+            int interval = (int)_clock.IntervalMs;
+            if (!_run.Advance(interval))
             {
-                case StepResult.Ate:
-                    OnAte();
-                    return true;
-
-                case StepResult.Died:
-                    BeginDeath();
-                    return false;
-
-                case StepResult.Won:
-                    UpdateHud();
-                    EndGame(won: true);
-                    return false;
-
-                default:
-                    if (_engine.FoodRelocated)
-                    {
-                        PopFood();
-                    }
-
-                    return true;
+                EndGame(won: true);
+                return false;
             }
+
+            Fruit eaten = CurrentFruit;
+            StepResult result = _engine.Step();
+            if (result == StepResult.Died)
+            {
+                BeginDeath();
+                return false;
+            }
+
+            if (result is StepResult.Ate or StepResult.Won)
+            {
+                _run.Eat(_engine.FoodEaten);
+                OnAte(eaten, interval, result == StepResult.Won);
+            }
+            else
+            {
+                if (_engine.FoodRelocated) PopFood();
+                if (_engine.FoodLifetimeTicks > 0) UpdateLifetime();
+            }
+
+            if (_run.Arcade)
+            {
+                _clock.IntervalMs = _run.NextInterval(_engine.FoodEaten, _turboHeld);
+                UpdateArcadeHud();
+            }
+            if (result == StepResult.Won || _run.TimeUp)
+            {
+                EndGame(won: true);
+                return false;
+            }
+
+            return true;
         }
 
-        private void OnAte()
+        private void OnAte(Fruit eaten, int interval, bool won)
         {
-            // In der Stufe Verflucht klingen Fressen und Aufstieg anders - heller Blip
-            // und Fanfare würden die Friedhofsstimmung in der Sekunde zerreißen, in der
-            // sie am dichtesten ist.
-            _sounds.PlayEffect(CursedStage ? SoundEngine.EffectCursedEat : SoundEngine.EffectEat);
+            if (eaten == Fruit.Grave) _sounds.PlayEffect(SoundEngine.EffectCursedEat);
+            else if (eaten == Fruit.Star) _sounds.PlayEffect(SoundEngine.EffectStar);
+            else if (_run.Chain == 3) _sounds.PlayEffect(SoundEngine.EffectChain);
+            else _sounds.PlayBite((int)eaten);
 
-            // Der bisherige Rekord fällt: einmal pro Runde die Fanfare.
-            if (!_recordAnnounced && _recordAtStart > 0 && _engine.Score > _recordAtStart)
+            bool record = !_fastForwarded && !_recordAnnounced && _recordAtStart > 0 && Points > _recordAtStart;
+            if (record && !won)
             {
                 _recordAnnounced = true;
                 _sounds.PlayEffect(CursedStage ? SoundEngine.EffectCursedRecord : SoundEngine.EffectRecord);
             }
 
-            int level = _difficulty.LevelFor(_engine.FoodEaten);
-            if (level > _lastLevel)
+            int level = CurrentLevel;
+            if (!won && level > _lastLevel)
             {
                 _lastLevel = level;
-
                 EscalationStage stage = _difficulty.StageFor(_engine.FoodEaten);
-                if (stage > _stage)
-                {
-                    EnterStage(stage);
-                }
-                else
-                {
+                if (stage > _stage) EnterStage(stage);
+                else if (!_run.Arcade && !record)
                     _sounds.PlayEffect(CursedStage ? SoundEngine.EffectCursedLevelUp : SoundEngine.EffectLevelUp);
-                }
             }
 
-            _clock.IntervalMs = _difficulty.IntervalFor(_engine.FoodEaten);
+            _clock.IntervalMs = Interval;
             UpdateFoodLifetime();
             RefreshBodyBrushes(_engine.Snake.Count, CurrentPalette);
             UpdateHud();
-
-            // Juice: der Kopf ist jetzt dort, wo das Futter lag.
-            GridPoint bite = _engine.Head;
-            double centerX = (bite.X * CellSize) + (CellSize / 2.0);
-            double centerY = (bite.Y * CellSize) + (CellSize / 2.0);
-
-            Shake(EatShakePixels, EatShakeMs);
-            SpawnRing(centerX, centerY);
-            SpawnParticles(centerX, centerY, EatParticleCount, 70.0, 210.0, 380.0, 3.0, 5.5,
-                CursedStage ? GraveSparkColors : FoodSparkColors, ParticleGravity * 0.35);
-            BumpHead();
-            PopFood();
+            if (!won)
+            {
+                StartBite(eaten, interval);
+                PopFood();
+            }
         }
 
         /// <summary>
@@ -2083,7 +2085,7 @@ namespace Snake_Spiel
 
             // Sofort eintragen - wer während der Funken schon R drückt, darf
             // seinen Rekord nicht verlieren.
-            _deathIsRecord = !_fastForwarded && _highScores.TrySubmit(_difficulty.Key, _engine.Score);
+            _deathIsRecord = !_fastForwarded && _highScores.TrySubmit(ScoreKey, Points);
 
             SnakePalette palette = CurrentPalette;
             GridPoint head = _engine.Head;
@@ -2103,9 +2105,9 @@ namespace Snake_Spiel
             flash.KeyFrames.Add(new DiscreteDoubleKeyFrame(0.15, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(280))));
             flash.KeyFrames.Add(new DiscreteDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(350))));
             flash.FillBehavior = FillBehavior.Stop;
-            SnakeCanvas.BeginAnimation(OpacityProperty, flash);
+            if (!_settings.ReducedMotion) SnakeCanvas.BeginAnimation(OpacityProperty, flash);
 
-            _overlayDueMs = DeathOverlayDelayMs;
+            _overlayDueMs = _settings.ReducedMotion ? 180 : DeathOverlayDelayMs;
             Render(0.0);
         }
 
@@ -2119,34 +2121,46 @@ namespace Snake_Spiel
             SnakeCanvas.BeginAnimation(OpacityProperty, null);
             SnakeCanvas.Opacity = 1.0;
             ClearParticles();
+            ResetBites();
+            HardcoreBanner.BeginAnimation(OpacityProperty, null);
+            HardcoreBanner.Opacity = 0;
 
-            foreach (Ellipse ring in _rings)
-            {
-                ring.Visibility = Visibility.Collapsed;
-            }
         }
 
         private void EndGame(bool won)
         {
             _state = ViewState.GameOver;
+            ResetBites();
             _overlayDueMs = -1.0;
             _sounds.StopMusic();
 
             bool isRecord = won
-                ? !_fastForwarded && _highScores.TrySubmit(_difficulty.Key, _engine.Score)
+                ? !_fastForwarded && _highScores.TrySubmit(ScoreKey, Points)
                 : _deathIsRecord;
 
             if (_engine.Ending == EndCause.Goal)
             {
-                // Nur der letzte Modus der Kette hat ein echtes Ende. Die beiden davor
-                // schalten den nächsten frei und schicken zurück ins Menü.
-                if (ReferenceEquals(_difficulty, Difficulty.Hard))
+                // Beim ersten Mal ist das ein großer Moment: Klassisch bzw. Erweitert
+                // ist frei, nach Erweitert kommt der DANKE-Screen mit Krone - und für den
+                // geschafften Modus Endlos. Wer einen geschafften Modus noch einmal ohne
+                // Endlos spielt, bekommt nur die kurze Ziel-Tafel.
+                bool first = !_fastForwarded && _settings.RecordGoal(_mode);
+                if (first)
+                {
+                    _settings.Save();
+                }
+
+                if (first && _mode == ProgressStage.Advanced)
                 {
                     ShowVictory(isRecord);
                 }
-                else
+                else if (first)
                 {
                     ShowUnlocked();
+                }
+                else
+                {
+                    ShowGoalReached(isRecord);
                 }
 
                 return;
@@ -2154,34 +2168,76 @@ namespace Snake_Spiel
 
             if (won)
             {
-                _sounds.PlayEffect(SoundEngine.EffectGameOver);
+                _sounds.PlayEffect(SoundEngine.EffectVictory);
+                SetEndTitle(_engine.Ending == EndCause.BoardFull ? "FELD GEFÜLLT" : "ZEIT UM", NeonArt.Ink("7DFFE3"));
+                Render(1.0);
             }
-
-            RefreshBodyBrushes(_engine.Snake.Count, PaletteDead);
-            ApplyGlowColor(PaletteDead.Glow);
-            ApplyEyeColor(PaletteDead.Eye);
-            Render(0.0);
+            else
+            {
+                SetEndTitle("GAME OVER", (Color)FindResource("DangerColor"));
+                RefreshBodyBrushes(_engine.Snake.Count, PaletteDead);
+                ApplyGlowColor(PaletteDead.Glow);
+                Render(0.0);
+            }
             UpdateHud();
-
-            GameOverScoreText.Text = $"{_engine.Score} Punkte";
+            GameOverScoreText.Text = $"{Points} Punkte";
             NewRecordText.Visibility = isRecord ? Visibility.Visible : Visibility.Collapsed;
 
-            string modeName = CurrentModeName;
-            string lengthInfo = $"Länge {_engine.Snake.Count} · Level {CurrentLevel} · Modus {modeName}"
-                + (_fastForwarded ? " · vorgespult, kein Highscore" : string.Empty);
-            GameOverDetailText.Text = won
-                ? "Spielfeld komplett gefüllt - mehr geht nicht.\n" + lengthInfo
-                : lengthInfo + $"\nHighscore in diesem Modus: {_highScores.GetHighScore(_difficulty.Key)}";
+            string reason = _engine.Ending switch
+            {
+                EndCause.Wall => "Am Rand der Arena gelandet.",
+                EndCause.Obstacle => "Mit einem Block kollidiert.",
+                EndCause.SelfCollision => "In den eigenen Körper gefahren.",
+                EndCause.BoardFull => "Alle freien Felder belegt. Perfekt!",
+                _ => "Die Zeit ist abgelaufen."
+            };
+            string detail = _run.Arcade
+                ? $"Früchte  {_engine.FoodEaten}  ·  Längste Serie  {_run.BestChain}  ·  Sterne  {_run.Stars}"
+                : $"Länge {_engine.Snake.Count}  ·  Level {CurrentLevel}";
+            GameOverDetailText.Text = $"{CurrentModeName}  ·  {reason}\n{detail}\n" +
+                (_fastForwarded ? "Testlauf ohne Wertung" : $"Rekord  {_highScores.GetHighScore(ScoreKey)}");
 
             Overlay.Background = OverlayEnd;
             ShowOnlyPanel(GameOverPanel);
         }
 
         /// <summary>
-        /// Ein Modus der Kette ist abgeschlossen: dieselbe Fanfare wie beim Durchspielen,
-        /// aber kein Ende. Der nächste Modus wird freigeschaltet, der Highscore des
-        /// abgeschlossenen gelöscht - er ist ab jetzt nicht mehr spielbar, sein
-        /// Punktestand steht für nichts mehr. Von hier führt jede Taste ins Menü.
+        /// Ein schon geschaffter Modus noch einmal bis zum Ziel gespielt, ohne Endlos:
+        /// keine große Tafel mehr, nur Punkte, Rekord und weiter. Die Schlange bleibt in
+        /// ihren Farben - sie hat nicht verloren.
+        /// </summary>
+        private void ShowGoalReached(bool isRecord)
+        {
+            _sounds.PlayEffect(SoundEngine.EffectVictory);
+
+            Render(0.0);
+            UpdateHud();
+
+            SetEndTitle("ZIEL ERREICHT", (Color)FindResource("AccentColor"));
+            GameOverScoreText.Text = $"{_engine.Score} Punkte";
+            NewRecordText.Visibility = isRecord ? Visibility.Visible : Visibility.Collapsed;
+            GameOverDetailText.Text =
+                $"Level {_difficulty.WinLevel} in {_difficulty.Subtitle} geschafft · Länge {_engine.Snake.Count}"
+                + (_fastForwarded ? " · vorgespult, kein Highscore" : string.Empty)
+                + $"\nHighscore in diesem Modus: {_highScores.GetHighScore(_difficulty.Key)}"
+                + (_fastForwarded ? "\nTestlauf ohne Freischaltung." : "\nIm Menü kannst du jetzt endlos spielen.");
+
+            Overlay.Background = OverlayEnd;
+            ShowOnlyPanel(GameOverPanel);
+        }
+
+        /// <summary>Überschrift der Endtafel: GAME OVER in Rot oder ZIEL ERREICHT in Türkis.</summary>
+        private void SetEndTitle(string text, Color color)
+        {
+            GameOverTitle.Text = text;
+            GameOverTitle.Foreground = new SolidColorBrush(color);
+            GameOverTitleGlow.Color = color;
+        }
+
+        /// <summary>
+        /// Tutorial oder Klassisch zum ersten Mal geschafft: dieselbe Fanfare wie beim
+        /// Durchspielen. Der nächste Modus ist frei und schon angewählt, der geschaffte
+        /// bleibt spielbar - jetzt auch endlos. Von hier führt jede Taste ins Menü.
         /// </summary>
         private void ShowUnlocked()
         {
@@ -2189,21 +2245,11 @@ namespace Snake_Spiel
             _sounds.PlayEffect(SoundEngine.EffectVictory);
 
             Difficulty done = _difficulty;
-            int score = _engine.Score;
-            int length = _engine.Snake.Count;
-
-            if (_settings.AdvanceProgress())
-            {
-                _settings.Save();
-            }
-
-            _highScores.Clear(done.Key);
-
-            Difficulty next = _settings.CurrentDifficulty;
+            Difficulty next = _settings.SelectedDifficulty;
             UnlockHeadline.Text = $"{next.Subtitle} ist freigeschaltet.";
             UnlockDetailText.Text =
-                $"{score} Punkte · Länge {length} · Level {done.WinLevel} in {done.Subtitle} geschafft.\n"
-                + "Der Highscore beginnt im neuen Modus von vorn.";
+                $"{_engine.Score} Punkte · Länge {_engine.Snake.Count} · Level {done.WinLevel} in {done.Subtitle} geschafft.\n"
+                + $"Jetzt kannst du {done.Subtitle} auch endlos spielen und deinen Rekord verbessern.";
 
             Render(0.0);
             UpdateHud();
@@ -2211,20 +2257,7 @@ namespace Snake_Spiel
             Overlay.Background = OverlayStrong;
             ShowOnlyPanel(UnlockPanel);
 
-            // Derselbe Einschlag wie bei der DANKE-Tafel.
-            var pop = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.HoldEnd };
-            pop.KeyFrames.Add(new LinearDoubleKeyFrame(0.55, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            pop.KeyFrames.Add(new SplineDoubleKeyFrame(
-                1.0,
-                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(620)),
-                new KeySpline(0.12, 1.4, 0.30, 1.0)));
-            UnlockTitleScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
-            UnlockTitleScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-
-            var fade = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.HoldEnd };
-            fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            fade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(420))));
-            UnlockPanel.BeginAnimation(OpacityProperty, fade);
+            AnimateAward(UnlockPanel, UnlockTitleScale);
         }
 
         /// <summary>
@@ -2234,76 +2267,64 @@ namespace Snake_Spiel
         /// </summary>
         private void ShowVictory(bool isRecord)
         {
+            _state = ViewState.Unlocked;
             _sounds.PlayEffect(SoundEngine.EffectVictory);
 
             // Die einzige Auszeichnung des Spiels: Ab jetzt trägt die Schlange im Logo
-            // eine Krone. Beim ersten Mal mit Auftritt, danach steht sie ohnehin schon da.
-            if (_settings.MarkCompleted())
-            {
-                _settings.Save();
-                PutOnCrown();
-            }
+            // eine Krone. Hierher kommt nur der erste Sieg, also immer mit Auftritt.
+            PutOnCrown();
 
             Render(0.0);
             UpdateHud();
 
             VictoryDetailText.Text =
-                $"{_engine.Score} Punkte · Länge {_engine.Snake.Count} · {_engine.FoodEaten} Futter\n"
-                + $"Level {_difficulty.WinLevel} im Modus {_difficulty.DisplayName} - "
-                + "durch Hardcore, Unmöglich und Verflucht."
-                + (_fastForwarded ? "\n(vorgespult - zählt nicht für den Highscore)" : string.Empty);
+                $"{_engine.Score} Punkte · Länge {_engine.Snake.Count} · {_engine.FoodEaten} Früchte\n"
+                + $"Du hast Level {_difficulty.WinLevel} in Erweitert geschafft. Die Krone gehört dir.\n"
+                + "In Endlos kannst du jetzt so lange in Verflucht bleiben, wie du durchhältst.";
             VictoryRecordText.Visibility = isRecord ? Visibility.Visible : Visibility.Collapsed;
 
             Overlay.Background = OverlayStrong;
             ShowOnlyPanel(VictoryPanel);
 
-            // Das Wort schlägt ein, statt einzublenden: erst über das Ziel hinaus,
-            // dann zurück. Dieselbe Kurve wie beim Einschlag im Vorspann.
+            AnimateAward(VictoryPanel, VictoryThanksScale);
+        }
+
+        private void AnimateAward(UIElement panel, ScaleTransform scale)
+        {
+            if (_settings.ReducedMotion)
+            {
+                panel.BeginAnimation(OpacityProperty, null);
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                return;
+            }
+
+            // Dieselbe Kurve wie beim Einschlag im Vorspann.
             var pop = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.HoldEnd };
             pop.KeyFrames.Add(new LinearDoubleKeyFrame(0.55, KeyTime.FromTimeSpan(TimeSpan.Zero)));
             pop.KeyFrames.Add(new SplineDoubleKeyFrame(
                 1.0,
                 KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(620)),
                 new KeySpline(0.12, 1.4, 0.30, 1.0)));
-            VictoryThanksScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
-            VictoryThanksScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
 
             var fade = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.HoldEnd };
             fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
             fade.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(420))));
-            VictoryPanel.BeginAnimation(OpacityProperty, fade);
+            panel.BeginAnimation(OpacityProperty, fade);
         }
 
         // ------------------------------------------------------------------
         // Juice: Beben, Funken, Ringe, Pops
         // ------------------------------------------------------------------
 
-        private static readonly Color[] FoodSparkColors =
-        {
-            Color.FromRgb(0xFF, 0xD9, 0xF4), Color.FromRgb(0xFF, 0x4F, 0xD8), Color.FromRgb(0xFF, 0xFF, 0xFF)
-        };
-
-        /// <summary>
-        /// Funken, wenn in der Stufe Verflucht ein Grabstein eingesammelt wird:
-        /// heller Steinstaub, dunkler Bruch und das Rot der Stufe. Rosa Funken hätten
-        /// aus einem Stein nichts zu suchen - der Einschlag muss aussehen, als wäre
-        /// etwas zerborsten, nicht als wäre eine Süßigkeit geplatzt.
-        /// </summary>
-        private static readonly Color[] GraveSparkColors =
-        {
-            Color.FromRgb(0xC9, 0xB6, 0xBD), Color.FromRgb(0x4A, 0x3C, 0x42), Color.FromRgb(0xE0, 0x2A, 0x34)
-        };
-
-        /// <summary>Der Ring, der beim Fressen aufgeht - rosa, in Verflucht rot.</summary>
-        private static readonly Color RingColor = Color.FromRgb(0xFF, 0x7A, 0xE2);
-
-        private static readonly Color GraveRingColor = Color.FromRgb(0xD1, 0x16, 0x1E);
-
-        private bool EffectsActive => _shakeRemainingMs > 0.0 || _overlayDueMs >= 0.0 || _particles.Count > 0;
+        private bool EffectsActive => _bites.Count > 0 || _shakeRemainingMs > 0.0 || _overlayDueMs >= 0.0 || _particles.Count > 0;
 
         private void Shake(double pixels, double durationMs)
         {
             // Die Angaben gelten für 32-Pixel-Zellen; das Beben wächst mit dem Feld.
+            if (_settings.ReducedMotion) return;
             pixels *= Scale;
 
             // Ein stärkeres Beben löst ein schwächeres ab, nie umgekehrt.
@@ -2396,6 +2417,7 @@ namespace Snake_Spiel
             minSpeed *= scale;
             maxSpeed *= scale;
             minSize *= scale;
+            if (_settings.ReducedMotion) return;
             maxSize *= scale;
             gravity *= scale;
 
@@ -2436,7 +2458,7 @@ namespace Snake_Spiel
         {
             foreach (UIElement child in ParticleCanvas.Children)
             {
-                if (child is Ellipse candidate && candidate.Visibility == Visibility.Collapsed && !ReferenceEquals(candidate.Tag, RingTag))
+                if (child is Ellipse candidate && candidate.Visibility == Visibility.Collapsed)
                 {
                     return candidate;
                 }
@@ -2455,92 +2477,6 @@ namespace Snake_Spiel
             }
 
             _particles.Clear();
-        }
-
-        private static readonly object RingTag = new();
-
-        /// <summary>Ein Ring, der sich von der Fress-Stelle ausdehnt und dabei verblasst.</summary>
-        private void SpawnRing(double centerX, double centerY)
-        {
-            const int poolSize = 4;
-            double baseSize = 20.0 * Scale;
-
-            if (_rings.Count < poolSize)
-            {
-                var ring = new Ellipse
-                {
-                    StrokeThickness = 3.0,
-                    RenderTransformOrigin = new Point(0.5, 0.5),
-                    RenderTransform = new ScaleTransform(1.0, 1.0),
-                    IsHitTestVisible = false,
-                    Visibility = Visibility.Collapsed,
-                    Tag = RingTag
-                };
-
-                ParticleCanvas.Children.Add(ring);
-                _rings.Add(ring);
-            }
-
-            Ellipse target = _rings[_ringCursor];
-            _ringCursor = (_ringCursor + 1) % _rings.Count;
-
-            // Größe und Farbe bei jedem Einsatz setzen - Zellgröße und Stufe können
-            // sich seit dem letzten Mal geändert haben.
-            target.Width = baseSize;
-            target.Height = baseSize;
-            target.StrokeThickness = 3.0 * Scale;
-
-            var stroke = new SolidColorBrush(CursedStage ? GraveRingColor : RingColor);
-            stroke.Freeze();
-            target.Stroke = stroke;
-            Canvas.SetLeft(target, centerX - (baseSize / 2.0));
-            Canvas.SetTop(target, centerY - (baseSize / 2.0));
-            target.Visibility = Visibility.Visible;
-
-            var grow = new DoubleAnimation(0.4, 2.6, TimeSpan.FromMilliseconds(320))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-
-            // HoldEnd: bei Deckkraft 0 stehen bleiben. Mit Stop würde die Deckkraft
-            // auf 1 zurückspringen, und der große Ring stünde plötzlich wieder da.
-            var fade = new DoubleAnimation(0.9, 0.0, TimeSpan.FromMilliseconds(320))
-            {
-                FillBehavior = FillBehavior.HoldEnd
-            };
-
-            var scale = (ScaleTransform)target.RenderTransform;
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
-            target.BeginAnimation(OpacityProperty, fade);
-        }
-
-        /// <summary>Frisch gesetztes Futter springt mit Überschwinger auf seine Größe.</summary>
-        private void PopFood()
-        {
-            var pop = new DoubleAnimationUsingKeyFrames();
-            pop.KeyFrames.Add(new DiscreteDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(130)),
-                new CubicEase { EasingMode = EasingMode.EaseOut }));
-            pop.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(260)),
-                new CubicEase { EasingMode = EasingMode.EaseInOut }));
-            pop.FillBehavior = FillBehavior.Stop;
-
-            _foodPop.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
-            _foodPop.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-        }
-
-        /// <summary>Der Kopf schwillt beim Zubeißen kurz an.</summary>
-        private void BumpHead()
-        {
-            var bump = new DoubleAnimationUsingKeyFrames();
-            bump.KeyFrames.Add(new DiscreteDoubleKeyFrame(1.28, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            bump.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(150)),
-                new CubicEase { EasingMode = EasingMode.EaseOut }));
-            bump.FillBehavior = FillBehavior.Stop;
-
-            _headBump.BeginAnimation(ScaleTransform.ScaleXProperty, bump);
-            _headBump.BeginAnimation(ScaleTransform.ScaleYProperty, bump);
         }
 
         // ------------------------------------------------------------------
@@ -2573,7 +2509,7 @@ namespace Snake_Spiel
                 _frameStats.Describe() + "\n"
                 + $"Render-Tier {tier} (2 = Grafikkarte, 0 = Software) · DPI ×{dpiScale:0.00} · Schritt {_clock.IntervalMs:0} ms"
                 + $" · Scheineffekte {(_effectsEnabled ? "an" : "aus")} (F4) · F3 schließt\n"
-                + $"L = 5 Level vorspulen (nur hier, sperrt den Highscore){(_fastForwarded ? " · vorgespult" : string.Empty)}\n"
+                + $"L = 5 Level vorspulen (nur Kampagne, ohne Wertung){(_fastForwarded ? " · vorgespult" : string.Empty)}\n"
                 + $"Bühne {Stage.ActualWidth:0}×{Stage.ActualHeight:0} · Zelle {_cellSize:0} px · Feld {Columns * _cellSize:0}×{Rows * _cellSize:0}"
                 + $" · {(_fullscreen ? "Vollbild" : "Fenster")} (F11)";
         }
@@ -2612,12 +2548,18 @@ namespace Snake_Spiel
             IReadOnlyList<GridPoint> previous = _engine.PreviousSnake;
             EnsureSegments(snake.Count);
 
-            double size = CellSize - SegmentGap;
             double boardWidth = Columns * CellSize;
             double boardHeight = Rows * CellSize;
             int ghostsUsed = 0;
-            double headCenterX = 0.0;
-            double headCenterY = 0.0;
+            bool headGhostUsed = false;
+            double headAngle = HeadAngle(_engine.CurrentDirection);
+            if (_state is ViewState.Running or ViewState.Paused && previous.Count > 1)
+            {
+                var old = GridMotion.Between(previous[1], previous[0], Columns, Rows);
+                double start = SegmentAngle(0, old, previous);
+                headAngle = TurnTowards(start, headAngle, EaseOut(Saturate(alpha * 1.65)));
+            }
+            double tongue = _settings.ReducedMotion ? 0 : TongueExtension;
 
             for (int i = 0; i < snake.Count; i++)
             {
@@ -2629,14 +2571,21 @@ namespace Snake_Spiel
                 double left = (cellX * CellSize) + (SegmentGap / 2.0);
                 double top = (cellY * CellSize) + (SegmentGap / 2.0);
 
-                Rectangle rect = _segments[i];
-                rect.Visibility = Visibility.Visible;
-                rect.Fill = _bodyBrushes[Math.Min(i, _bodyBrushes.Length - 1)];
+                // Auch die Schuppen folgen der Bewegungsrichtung.
+                Piece piece = PieceFor(i, snake.Count);
+                double angle = piece == Piece.Head ? headAngle : SegmentAngle(i, motion, snake);
+                if (i > 0)
+                {
+                    var toward = GridMotion.Between(snake[i], snake[i - 1], Columns, Rows);
+                    angle = TurnTowards(angle, SegmentAngle(i, toward, snake), EaseInOut(alpha));
+                }
+                Geometry shape = _pieceShapes[(int)piece];
 
-                // Der Kopf ist etwas runder als der Rest.
-                double radius = (i == 0 ? 11 : 8) * Scale;
-                rect.RadiusX = radius;
-                rect.RadiusY = radius;
+                Path part = _segments[i];
+                part.Visibility = i == 0 ? Visibility.Collapsed : Visibility.Visible;
+                part.Data = shape;
+                part.Fill = _bodyBrushes[Math.Min(i, _bodyBrushes.Length - 1)];
+                _segmentTurns[i].Angle = angle;
 
                 // Verschieben per Transform statt Canvas.Left/Top: kein Layout-Durchlauf
                 // pro Bild, keine Rundung auf ganze Pixel - die Bewegung bleibt subpixelgenau.
@@ -2644,26 +2593,31 @@ namespace Snake_Spiel
                 offset.X = left;
                 offset.Y = top;
 
-                // Der Schein liegt um den Sprite-Rand versetzt unter dem Segment.
-                _segmentGlows[i].Visibility = _effectsEnabled ? Visibility.Visible : Visibility.Collapsed;
+                // Der Schein hat dieselbe Form und liegt um den Sprite-Rand versetzt darunter.
+                Image glow = _segmentGlows[i];
+                glow.Visibility = _effectsEnabled ? Visibility.Visible : Visibility.Collapsed;
+                glow.Source = _pieceGlows[(int)piece];
+                glow.Tag = piece;
+                _segmentGlowTurns[i].Angle = angle;
                 TranslateTransform glowOffset = _segmentGlowOffsets[i];
                 glowOffset.X = left - _segmentSpritePad;
                 glowOffset.Y = top - _segmentSpritePad;
 
+                glow.Opacity = _run.Boosting && !_settings.ReducedMotion && i > 0
+                    ? .42 + .58 * (.5 + .5 * Math.Cos(_phase * 30 - i * .85)) : 1;
                 if (i == 0)
                 {
-                    headCenterX = left + (size / 2.0);
-                    headCenterY = top + (size / 2.0);
+                    PlaceHead(_head, left, top, headAngle, part.Fill, tongue);
                 }
 
                 if (motion.CrossesEdge(Columns, Rows))
                 {
                     int ghostIndex = ghostsUsed++;
-                    Rectangle ghost = EnsureGhost(ghostIndex);
-                    ghost.Visibility = Visibility.Visible;
-                    ghost.Fill = rect.Fill;
-                    ghost.RadiusX = radius;
-                    ghost.RadiusY = radius;
+                    Path ghost = EnsureGhost(ghostIndex);
+                    ghost.Visibility = i == 0 ? Visibility.Collapsed : Visibility.Visible;
+                    ghost.Data = shape;
+                    ghost.Fill = part.Fill;
+                    _ghostTurns[ghostIndex].Angle = angle;
 
                     double shiftX = motion.ToX > Columns - 1 ? -boardWidth : motion.ToX < 0 ? boardWidth : 0.0;
                     double shiftY = motion.ToY > Rows - 1 ? -boardHeight : motion.ToY < 0 ? boardHeight : 0.0;
@@ -2671,7 +2625,19 @@ namespace Snake_Spiel
                     ghostOffset.X = left + shiftX;
                     ghostOffset.Y = top + shiftY;
 
-                    _ghostGlows[ghostIndex].Visibility = _effectsEnabled ? Visibility.Visible : Visibility.Collapsed;
+                    // Der Kopf kommt samt Augen auf der Gegenseite herein.
+                    if (i == 0)
+                    {
+                        PlaceHead(_headGhost, left + shiftX, top + shiftY, headAngle, part.Fill, tongue);
+                        headGhostUsed = true;
+                    }
+
+                    Image ghostGlow = _ghostGlows[ghostIndex];
+                    ghostGlow.Visibility = _effectsEnabled ? Visibility.Visible : Visibility.Collapsed;
+                    ghostGlow.Source = glow.Source;
+                    ghostGlow.Opacity = glow.Opacity;
+                    ghostGlow.Tag = piece;
+                    _ghostGlowTurns[ghostIndex].Angle = angle;
                     TranslateTransform ghostGlowOffset = _ghostGlowOffsets[ghostIndex];
                     ghostGlowOffset.X = left + shiftX - _segmentSpritePad;
                     ghostGlowOffset.Y = top + shiftY - _segmentSpritePad;
@@ -2690,137 +2656,144 @@ namespace Snake_Spiel
                 _ghostGlows[i].Visibility = Visibility.Collapsed;
             }
 
-            // Die Augen wechseln die Seite, sobald die Kopfmitte durch die Wand ist.
-            if (headCenterX < 0.0)
+            if (!headGhostUsed)
             {
-                headCenterX += boardWidth;
-            }
-            else if (headCenterX > boardWidth)
-            {
-                headCenterX -= boardWidth;
+                _headGhost.Root.Visibility = Visibility.Collapsed;
             }
 
-            if (headCenterY < 0.0)
-            {
-                headCenterY += boardHeight;
-            }
-            else if (headCenterY > boardHeight)
-            {
-                headCenterY -= boardHeight;
-            }
-
-            PlaceEyes(headCenterX, headCenterY, _engine.CurrentDirection);
-
-            if (_engine.HasFood)
-            {
-                _food.Visibility = Visibility.Visible;
-                _foodGlow.Visibility = _effectsEnabled ? Visibility.Visible : Visibility.Collapsed;
-
-                // Im Hardcore-Zustand zeigt die Deckkraft, wie lange das Futter noch liegt.
-                _food.Opacity = _engine.FoodLifetimeTicks > 0
-                    ? 0.30 + (0.70 * _engine.FoodFreshness)
-                    : 1.0;
-                _foodGlow.Opacity = _food.Opacity;
-
-                double foodLeft = (_engine.Food.X * CellSize) + ((CellSize - _foodWidth) / 2.0);
-                double foodTop = (_engine.Food.Y * CellSize) + ((CellSize - _foodHeight) / 2.0);
-                Canvas.SetLeft(_food, foodLeft);
-                Canvas.SetTop(_food, foodTop);
-                Canvas.SetLeft(_foodGlow, foodLeft - _foodGlowPad);
-                Canvas.SetTop(_foodGlow, foodTop - _foodGlowPad);
-            }
-            else
-            {
-                _food.Visibility = Visibility.Collapsed;
-                _foodGlow.Visibility = Visibility.Collapsed;
-            }
+            RenderFood();
+            DrawSpine(snake.Count);
+            DrawBellyWave(snake.Count);
         }
 
-        private void PlaceEyes(double centerX, double centerY, Direction direction)
+        private static double TurnTowards(double from, double to, double t) =>
+            from + Math.IEEERemainder(to - from, 360) * t;
+
+        private void PlaceHead(HeadVisual head, double left, double top, double angle, Brush fill, double tongue)
         {
-            double forwardX = direction == Direction.Right ? 1 : direction == Direction.Left ? -1 : 0;
-            double forwardY = direction == Direction.Down ? 1 : direction == Direction.Up ? -1 : 0;
+            head.Shape.Fill = fill;
+            head.Turn.Angle = angle;
+            head.Offset.X = left;
+            head.Offset.Y = top;
+            head.Root.Visibility = Visibility.Visible;
 
-            // 90 Grad zur Blickrichtung - damit sitzen die Augen immer nebeneinander.
-            double sideX = -forwardY;
-            double sideY = forwardX;
+            bool snapping = _state == ViewState.Running && !_settings.ReducedMotion &&
+                ((_engine.HasFood && _engine.NextHead(_engine.Head, _engine.CurrentDirection) == _engine.Food)
+                 || (_bites.Count > 0 && !_bites[^1].Swallowed));
+            head.Jaw.Visibility = snapping ? Visibility.Visible : Visibility.Collapsed;
+            head.Tongue.Visibility = !snapping && tongue > 0.0 ? Visibility.Visible : Visibility.Collapsed;
+            head.TongueSlide.X = -(1.0 - tongue) * TongueReach * (CellSize - SegmentGap);
+        }
 
-            double forwardOffset = CellSize * 0.17;
-            double sideOffset = CellSize * 0.19;
+        /// <summary>
+        /// Richtung eines Segments als Drehwinkel: wohin es gerade gleitet. Steht es
+        /// (die Schlange wächst gerade), zeigt es zum Segment davor.
+        /// </summary>
+        private static double SegmentAngle(int index, GridMotion motion, IReadOnlyList<GridPoint> snake)
+        {
+            double dx = motion.ToX - motion.FromX;
+            double dy = motion.ToY - motion.FromY;
 
-            for (int i = 0; i < _eyes.Length; i++)
+            if (dx == 0.0 && dy == 0.0 && index > 0)
             {
-                double sign = i == 0 ? 1 : -1;
-                double x = centerX + (forwardX * forwardOffset) + (sideX * sideOffset * sign);
-                double y = centerY + (forwardY * forwardOffset) + (sideY * sideOffset * sign);
+                dx = Unwrap(snake[index - 1].X - snake[index].X);
+                dy = Unwrap(snake[index - 1].Y - snake[index].Y);
+            }
 
-                _eyeOffsets[i].X = x - (_eyes[i].Width / 2.0);
-                _eyeOffsets[i].Y = y - (_eyes[i].Height / 2.0);
-                _eyes[i].Visibility = Visibility.Visible;
+            return dx > 0.0 ? 0.0 : dx < 0.0 ? 180.0 : dy > 0.0 ? 90.0 : dy < 0.0 ? -90.0 : 0.0;
+
+            // Nachbarn über die Wand hinweg liegen rechnerisch ein ganzes Feld weit weg.
+            static double Unwrap(int delta) => delta > 1 ? -1.0 : delta < -1 ? 1.0 : delta;
+        }
+
+        /// <summary>Wie weit die Zunge gerade draußen ist: 0 = drin, 1 = ganz draußen.</summary>
+        private double TongueExtension => _state == ViewState.Running && _tongueFlickMs >= 0.0
+            ? Math.Sin(Math.PI * Math.Clamp(_tongueFlickMs / TongueFlickMs, 0.0, 1.0))
+            : 0.0;
+
+        /// <summary>Zählt bis zum nächsten Züngeln herunter und spielt es ab.</summary>
+        private void UpdateTongue(double elapsedMs)
+        {
+            if (_tongueFlickMs >= 0.0)
+            {
+                _tongueFlickMs += elapsedMs;
+                if (_tongueFlickMs >= TongueFlickMs)
+                {
+                    ResetTongue();
+                }
+
+                return;
+            }
+
+            _tongueWaitMs -= elapsedMs;
+            if (_tongueWaitMs <= 0.0)
+            {
+                _tongueFlickMs = 0.0;
             }
         }
 
-        /// <summary>Legt bei Bedarf neue Segment-Rechtecke an und hält sie danach vor.</summary>
+        /// <summary>Zunge rein, nächstes Züngeln in zwei bis vier Sekunden.</summary>
+        private void ResetTongue()
+        {
+            _tongueFlickMs = -1.0;
+            _tongueWaitMs = TongueMinWaitMs + (_fx.NextDouble() * (TongueMaxWaitMs - TongueMinWaitMs));
+        }
+
+        /// <summary>Legt bei Bedarf neue Segmente an und hält sie danach vor.</summary>
         private void EnsureSegments(int required)
         {
             while (_segments.Count < required)
             {
-                var offset = new TranslateTransform();
-                var rect = new Rectangle
-                {
-                    Width = CellSize - SegmentGap,
-                    Height = CellSize - SegmentGap,
-                    RenderTransformOrigin = new Point(0.5, 0.5)
-                };
-
-                if (_segments.Count == 0)
-                {
-                    // Der Kopf bekommt zusätzlich seinen Bump: erst um die eigene Mitte
-                    // skalieren, dann an die Position schieben. Index 0 bleibt immer der Kopf.
-                    var group = new TransformGroup();
-                    group.Children.Add(_headBump);
-                    group.Children.Add(offset);
-                    rect.RenderTransform = group;
-                }
-                else
-                {
-                    rect.RenderTransform = offset;
-                }
-
-                _segments.Add(rect);
+                Path part = CreatePart(out TranslateTransform offset, out RotateTransform turn);
+                _segments.Add(part);
                 _segmentOffsets.Add(offset);
-                SnakeCanvas.Children.Insert(0, rect);
+                _segmentTurns.Add(turn);
+                SnakeCanvas.Children.Insert(0, part);
 
-                var glowOffset = new TranslateTransform();
+                _segmentGlows.Add(CreateGlowImage(out TranslateTransform glowOffset, out RotateTransform glowTurn));
                 _segmentGlowOffsets.Add(glowOffset);
-                _segmentGlows.Add(CreateGlowImage(glowOffset));
+                _segmentGlowTurns.Add(glowTurn);
             }
         }
 
         /// <summary>Spiegelbilder für Segmente, die gerade durch eine Wand gehen.</summary>
-        private Rectangle EnsureGhost(int index)
+        private Path EnsureGhost(int index)
         {
             while (_ghosts.Count <= index)
             {
-                var offset = new TranslateTransform();
-                var rect = new Rectangle
-                {
-                    Width = CellSize - SegmentGap,
-                    Height = CellSize - SegmentGap,
-                    Visibility = Visibility.Collapsed,
-                    RenderTransform = offset
-                };
-
-                _ghosts.Add(rect);
+                Path part = CreatePart(out TranslateTransform offset, out RotateTransform turn);
+                part.Visibility = Visibility.Collapsed;
+                _ghosts.Add(part);
                 _ghostOffsets.Add(offset);
-                SnakeCanvas.Children.Insert(0, rect);
+                _ghostTurns.Add(turn);
+                SnakeCanvas.Children.Insert(0, part);
 
-                var glowOffset = new TranslateTransform();
+                _ghostGlows.Add(CreateGlowImage(out TranslateTransform glowOffset, out RotateTransform glowTurn));
                 _ghostGlowOffsets.Add(glowOffset);
-                _ghostGlows.Add(CreateGlowImage(glowOffset));
+                _ghostGlowTurns.Add(glowTurn);
             }
 
             return _ghosts[index];
+        }
+
+        /// <summary>Ein Stück der Schlange: erst um die eigene Mitte drehen, dann verschieben.</summary>
+        private Path CreatePart(out TranslateTransform offset, out RotateTransform turn)
+        {
+            offset = new TranslateTransform();
+            turn = new RotateTransform();
+
+            var group = new TransformGroup();
+            group.Children.Add(turn);
+            group.Children.Add(offset);
+
+            return new Path
+            {
+                Width = CellSize - SegmentGap,
+                Height = CellSize - SegmentGap,
+                Data = _pieceShapes[(int)Piece.Body],
+                RenderTransformOrigin = new Point(0.5, 0.5),
+                RenderTransform = group
+            };
         }
 
         /// <summary>
@@ -2841,13 +2814,21 @@ namespace Snake_Spiel
             for (int i = 0; i < brushes.Length; i++)
             {
                 double t = brushes.Length == 1 ? 0.0 : (double)i / (brushes.Length - 1);
-                var brush = new SolidColorBrush(Lerp(head, tail, t));
-                brush.Freeze();
+                // 16 Abstufungen reichen auch für ein gefülltes Brett.
+                int tint = (int)Math.Round(t * 15);
+                var key = (palette, tint, i == 0, i % 2 == 0);
+                if (!_scaleCache.TryGetValue(key, out Brush? brush))
+                {
+                    brush = NeonArt.ScaleBrush(Lerp(head, tail, tint / 15.0), palette.Glow,
+                        i == 0, i % 2 == 0, palette == PaletteCursed);
+                    _scaleCache[key] = brush;
+                }
                 brushes[i] = brush;
             }
 
             _bodyBrushes = brushes;
             _brushPalette = palette;
+            _spine.Stroke = new SolidColorBrush(Lerp(palette.Tail, palette.Glow, .28));
         }
 
         private static Brush CreateOverlayBrush(byte alpha)
@@ -2865,44 +2846,173 @@ namespace Snake_Spiel
                 (byte)(from.B + ((to.B - from.B) * t)));
         }
 
-        private void UpdateHud()
-        {
-            ScoreText.Text = _engine.Score.ToString();
+        /// <summary>Das Level für die Anzeige - siehe <see cref="Difficulty.DisplayLevel"/>.</summary>
+        private int CurrentLevel => _difficulty.DisplayLevel(_engine.FoodEaten, _endless || _run.Arcade);
 
-            int record = _highScores.GetHighScore(_difficulty.Key);
-            bool ahead = _engine.Score > record;
-            HighScoreText.Text = (ahead ? _engine.Score : record).ToString();
-            HighScoreText.Foreground = (Brush)FindResource(ahead ? "AccentBrush" : "TextBrush");
-            LevelText.Text = CurrentLevel.ToString();
-            ModeText.Text = CurrentModeName;
+        /// <summary>Übernimmt die Auswahl aus dem Menü: Modus und Endlos-Schalter.</summary>
+        private void TakeSelection()
+        {
+            _run = new ArcadeRun(_settings.Kind, DateOnly.FromDateTime(DateTime.Today));
+            _mode = _settings.Selected;
+            _difficulty = _run.Arcade ? Difficulty.Normal : GameSettings.DifficultyFor(_mode);
+            _endless = !_run.Arcade && _settings.Endless;
         }
 
         /// <summary>
-        /// Das Level für die Anzeige. Der letzte Happen des Ziel-Levels schiebt die
-        /// Rechnung formal ins nächste Level - angezeigt wird trotzdem das Ziel,
-        /// sonst stünde nach dem Sieg "Level 26" in der Spalte.
-        /// </summary>
-        private int CurrentLevel
-        {
-            get
-            {
-                int level = _difficulty.LevelFor(_engine.FoodEaten);
-                return _difficulty.IsWinnable ? Math.Min(level, _difficulty.WinLevel) : level;
-            }
-        }
-
-        /// <summary>
-        /// Bringt das Menü auf den Stand des Fortschritts: welcher Modus hinter START
-        /// steht, welcher Highscore darunter, und die Rückfrage am Zurücksetzen-Knopf
-        /// ist wieder zu. Nur der Highscore der aktuellen Stufe wird gezeigt - die
-        /// anderen gibt es nicht mehr, sie werden beim Freischalten gelöscht.
+        /// Bringt das Menü auf den Stand von Fortschritt und Auswahl: was hinter START
+        /// steht, der große Highscore des angewählten Modus, die Modus-Schaltflächen
+        /// und der Endlos-Schalter.
         /// </summary>
         private void UpdateMenuForProgress()
         {
-            _difficulty = _settings.CurrentDifficulty;
-            StartModeText.Text = _difficulty.Subtitle;
+            TakeSelection();
             UpdateMenuRecords();
-            ArmReset(false);
+            UpdateModeBar();
+            UpdateKindMenu();
+        }
+
+        /// <summary>Die Modi der Reihe nach, mit ihrer Schaltfläche.</summary>
+        private (ProgressStage Mode, Button Button)[] ModeButtons => new[]
+        {
+            (ProgressStage.Tutorial, ModeTutorialButton),
+            (ProgressStage.Classic, ModeClassicButton),
+            (ProgressStage.Advanced, ModeAdvancedButton)
+        };
+
+        /// <summary>
+        /// Füllt die Leiste unten im Menü. Jede Schaltfläche zeigt den Namen ihres Modus
+        /// und seinen Highscore; ein geschaffter Modus trägt das Endlos-Zeichen, ein
+        /// gesperrter ein Schloss. Dazu der Endlos-Schalter und eine Zeile, die sagt,
+        /// was er gerade bedeutet - oder was fehlt, damit er geht.
+        /// </summary>
+        private void UpdateModeBar()
+        {
+            foreach ((ProgressStage mode, Button button) in ModeButtons)
+            {
+                bool open = _settings.IsUnlocked(mode);
+                button.IsEnabled = open;
+                button.Tag = mode == _settings.Selected ? "selected" : null;
+                button.Content = BuildModeButtonContent(
+                    GameSettings.DifficultyFor(mode), open, _settings.IsCompleted(mode));
+            }
+
+            bool available = _settings.EndlessAvailable;
+            EndlessSwitch.IsEnabled = available;
+            EndlessSwitch.IsChecked = _settings.Endless;
+
+            Difficulty selected = _settings.SelectedDifficulty;
+            EndlessHintText.Text = !available
+                ? $"Endlos gibt es, sobald du {selected.Subtitle} einmal bis Level {selected.WinLevel} geschafft hast."
+                : _settings.Endless
+                    ? "Endlos: kein Ziel-Level - es zählt nur dein Highscore."
+                    : $"Ohne Endlos endet {selected.Subtitle} mit Level {selected.WinLevel}.";
+
+        }
+
+        private UIElement BuildModeButtonContent(Difficulty difficulty, bool open, bool completed)
+        {
+            var name = new TextBlock
+            {
+                Text = difficulty.DisplayName,
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+
+            if (completed)
+            {
+                name.Inlines.Add(new Run("  \u221E") { Foreground = (Brush)FindResource("AccentBrush") });
+            }
+
+            var detail = new TextBlock
+            {
+                FontSize = 12,
+                Foreground = (Brush)FindResource("MutedBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+
+            if (open)
+            {
+                detail.Text = $"Highscore {_highScores.GetHighScore(difficulty.Key)}";
+            }
+            else
+            {
+                detail.Inlines.Add(new Run("\uE72E") { FontFamily = new FontFamily("Segoe MDL2 Assets") });
+                detail.Inlines.Add(new Run("  gesperrt"));
+            }
+
+            var panel = new StackPanel();
+            panel.Children.Add(name);
+            panel.Children.Add(detail);
+            return panel;
+        }
+
+        /// <summary>Wählt einen Modus an - per Klick oder Pfeiltaste. START bleibt START.</summary>
+        private void SelectMode(ProgressStage mode)
+        {
+            if (_state != ViewState.Menu || _run.Arcade || !_settings.Select(mode))
+            {
+                return;
+            }
+
+            _settings.Save();
+            _sounds.PlayEffect(SoundEngine.EffectSelect);
+            UpdateMenuForProgress();
+            UpdateHud();
+        }
+
+        /// <summary>Eine Schaltfläche weiter nach links oder rechts, gesperrte zählen nicht.</summary>
+        private void MoveSelection(int step)
+        {
+            if (_run.Arcade)
+            {
+                CycleKind(step);
+                return;
+            }
+            var next = (ProgressStage)((int)_settings.Selected + step);
+            if (_settings.IsUnlocked(next))
+            {
+                SelectMode(next);
+            }
+            else CycleKind(step);
+        }
+
+        private void ToggleEndless()
+        {
+            if (_state != ViewState.Menu || _run.Arcade || !_settings.SetEndless(!_settings.Endless))
+            {
+                return;
+            }
+
+            _settings.Save();
+            _sounds.PlayEffect(SoundEngine.EffectSelect);
+            UpdateMenuForProgress();
+            UpdateHud();
+        }
+
+        private void ModeButton_Click(object sender, RoutedEventArgs e)
+        {
+            foreach ((ProgressStage mode, Button button) in ModeButtons)
+            {
+                if (ReferenceEquals(sender, button))
+                {
+                    SelectMode(mode);
+                    return;
+                }
+            }
+        }
+
+        private void EndlessSwitch_Click(object sender, RoutedEventArgs e)
+        {
+            // Der Schalter kippt beim Klick von selbst; was gilt, entscheidet die Einstellung.
+            if (_settings.SetEndless(EndlessSwitch.IsChecked == true))
+            {
+                _settings.Save();
+            }
+
+            UpdateMenuForProgress();
+            UpdateHud();
         }
 
         /// <summary>Schriftgröße der Punktzahl im Menü.</summary>
@@ -2943,7 +3053,7 @@ namespace Snake_Spiel
         /// </summary>
         private void UpdateMenuRecords()
         {
-            int score = _highScores.GetHighScore(_difficulty.Key);
+            int score = _highScores.GetHighScore(ScoreKey);
             ScoreLook look = LookForScore(score);
 
             MenuScoreShape.Data = BuildTextGeometry(
@@ -2968,9 +3078,9 @@ namespace Snake_Spiel
         /// zurückgerechnet (zehn Punkte je Happen), sie steht nirgends gespeichert. In
         /// Tutorial und Klassisch gibt es keine Eskalation, dort bleibt es immer beim
         /// Türkis der Schlange.
-        /// Durchgespielt färbt nicht die Zahl, sondern nur den Schein: Wer gewonnen hat,
-        /// steht ohnehin tief in Verflucht, und dessen schwarze Zahl mit rotem Rand ist
-        /// zu schade, um sie zu überschreiben.
+        /// Durchgespielt färbt beim Highscore von Erweitert nicht die Zahl, sondern nur den
+        /// Schein: Wer gewonnen hat, steht ohnehin tief in Verflucht, und dessen schwarze
+        /// Zahl mit rotem Rand ist zu schade, um sie zu überschreiben.
         /// </summary>
         private ScoreLook LookForScore(int score)
         {
@@ -2982,7 +3092,7 @@ namespace Snake_Spiel
                 _ => ScoreLookPlain
             };
 
-            return _settings.Completed
+            return _settings.Completed && _mode == ProgressStage.Advanced
                 ? look with { Glow = ScoreGoldGlow, Blur = 38.0, Opacity = 1.0 }
                 : look;
         }
@@ -3012,7 +3122,8 @@ namespace Snake_Spiel
 
         private void UpdateSoundStatus()
         {
-            SoundStatusText.Text = _sounds.StatusText;
+            SoundStatusText.Text = _sounds.IsReady ? (_sounds.IsMuted ? "Ton aus   ·   M" : "Ton an   ·   M") : _sounds.StatusText;
+            SoundButton.ToolTip = _sounds.StatusText;
             UpdateMuteButton();
         }
 
@@ -3027,6 +3138,7 @@ namespace Snake_Spiel
         /// <summary>Überträgt die gespeicherten Lautstärken auf die Regler.</summary>
         private void LoadSettingsIntoControls()
         {
+            UpdateOptions();
             _suppressSliderEvents = true;
             MusicVolumeSlider.Value = Math.Round(_settings.MusicVolume * 100.0);
             EffectVolumeSlider.Value = Math.Round(_settings.EffectVolume * 100.0);
@@ -3039,10 +3151,7 @@ namespace Snake_Spiel
 
         private void OpenSettings()
         {
-            if (_state == ViewState.Settings)
-            {
-                return;
-            }
+            if (_state is ViewState.Settings or ViewState.Intro or ViewState.Unlocked || _overlayDueMs >= 0) return;
 
             if (_state == ViewState.Running)
             {
@@ -3050,12 +3159,14 @@ namespace Snake_Spiel
                 _sounds.PauseMusic();
             }
 
+            _turboHeld = false;
             _stateBeforeSettings = _state;
             _state = ViewState.Settings;
 
             LoadSettingsIntoControls();
             Overlay.Background = OverlaySoft;
             ShowOnlyPanel(SettingsPanel);
+            if (IsActive) MusicVolumeSlider.Focus();
         }
 
         /// <summary>Schließt die Einstellungen und kehrt dahin zurück, wo man herkam.</summary>
@@ -3067,7 +3178,14 @@ namespace Snake_Spiel
             }
 
             _settings.Save();
+            if (SettingsPanel.IsKeyboardFocusWithin) Focus();
             _state = _stateBeforeSettings;
+            if (_trackPreview)
+            {
+                if (_state == ViewState.Paused) _sounds.PauseMusic();
+                if (_state == ViewState.GameOver) _sounds.StopMusic();
+                _trackPreview = false;
+            }
 
             switch (_state)
             {
@@ -3100,6 +3218,7 @@ namespace Snake_Spiel
         private void MuteButton_Click(object sender, RoutedEventArgs e)
         {
             _sounds.SetMuted(!_sounds.IsMuted);
+            _settings.Save();
             UpdateMuteButton();
         }
 
@@ -3137,6 +3256,16 @@ namespace Snake_Spiel
         // Eingaben
         // ------------------------------------------------------------------
 
+        private void ContinueAfterGoal(Key key)
+        {
+            // Die erste Krone hat einen eigenen „Nochmal“-Knopf. Bei den beiden
+            // Freischaltungen führt „Weiter“ zur Auswahl der nächsten Stufe.
+            if (VictoryPanel.Visibility == Visibility.Visible && key is Key.Enter or Key.Space or Key.R)
+                StartGame();
+            else
+                ShowMenu();
+        }
+
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             // Im Vorspann bricht jede Taste ab - niemand will den beim zehnten Start noch sehen.
@@ -3147,82 +3276,107 @@ namespace Snake_Spiel
                 return;
             }
 
+            if (e.IsRepeat && (_state != ViewState.Settings || e.Key is Key.F1 or Key.M or Key.F11 or Key.C or Key.Enter or Key.Space))
+            {
+                e.Handled = true;
+                return;
+            }
+            // Tab und Pfeile den WPF-Steuerelementen überlassen. Die Leertaste
+            // betätigt hier die fokussierte Schaltfläche und pausiert kein Spiel.
+            if (_state == ViewState.Settings && e.Key is Key.Left or Key.Right or Key.Up or Key.Down
+                or Key.Space or Key.Enter or Key.Tab) return;
+            if (_state == ViewState.Unlocked && e.Key is not (Key.F11 or Key.M))
+            {
+                ContinueAfterGoal(e.Key);
+                e.Handled = true;
+                return;
+            }
+            if (_state == ViewState.Menu && e.Key is >= Key.D1 and <= Key.D4)
+            {
+                SelectKind((RunKind)(e.Key - Key.D1));
+                e.Handled = true;
+                return;
+            }
             switch (e.Key)
             {
+                case Key.LeftShift:
+                case Key.RightShift:
+                    _turboHeld = _state == ViewState.Running && _run.Arcade;
+                    return;
+                case Key.F1:
+                    if (_state == ViewState.Settings) CloseSettings();
+                    else OpenSettings();
+                    e.Handled = true;
+                    return;
+                case Key.C:
+                    ChangeSkin();
+                    e.Handled = true;
+                    return;
+                case Key.Tab:
+                    if (_state != ViewState.Menu) return;
+                    SelectKind((RunKind)(((int)_settings.Kind + (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 3 : 1)) % 4));
+                    e.Handled = true;
+                    return;
                 case Key.Left:
                 case Key.A:
-                    TrySteer(Direction.Left);
+                    if (_state == ViewState.Menu)
+                    {
+                        MoveSelection(-1);
+                    }
+                    else
+                    {
+                        TrySteer(Direction.Left);
+                    }
+
                     e.Handled = true;
                     return;
 
                 case Key.Right:
                 case Key.D:
-                    TrySteer(Direction.Right);
+                    if (_state == ViewState.Menu)
+                    {
+                        MoveSelection(+1);
+                    }
+                    else
+                    {
+                        TrySteer(Direction.Right);
+                    }
+
+                    e.Handled = true;
+                    return;
+
+                case Key.E:
+                    ToggleEndless();
                     e.Handled = true;
                     return;
 
                 case Key.Up:
                 case Key.W:
-                    TrySteer(Direction.Up);
+                    if (_state == ViewState.Menu) CycleKind(-1);
+                    else TrySteer(Direction.Up);
                     e.Handled = true;
                     return;
 
                 case Key.Down:
                 case Key.S:
-                    TrySteer(Direction.Down);
+                    if (_state == ViewState.Menu) CycleKind(1);
+                    else TrySteer(Direction.Down);
                     e.Handled = true;
                     return;
 
                 case Key.Space:
-                    if (_state == ViewState.Settings)
-                    {
-                        e.Handled = true;
-                        return;
-                    }
-
-                    if (_state == ViewState.Unlocked)
-                    {
-                        ShowMenu();
-                    }
-                    else if (_state == ViewState.Menu)
-                    {
-                        StartGame(_difficulty);
-                    }
-                    else if (_state == ViewState.GameOver)
-                    {
-                        StartGame(_difficulty);
-                    }
-                    else
-                    {
-                        TogglePause();
-                    }
-
+                    if (_state is ViewState.Menu or ViewState.GameOver) StartGame();
+                    else TogglePause();
                     e.Handled = true;
                     return;
 
                 case Key.Enter:
-                    if (_state == ViewState.Unlocked)
-                    {
-                        ShowMenu();
-                    }
-                    else if (_state == ViewState.Menu || _state == ViewState.GameOver)
-                    {
-                        StartGame(_difficulty);
-                    }
-
+                    if (_state is ViewState.Menu or ViewState.GameOver) StartGame();
                     e.Handled = true;
                     return;
 
                 case Key.R:
-                    if (_state == ViewState.Unlocked)
-                    {
-                        ShowMenu();
-                    }
-                    else if (_state != ViewState.Menu && _state != ViewState.Settings)
-                    {
-                        StartGame(_difficulty);
-                    }
-
+                    if (_state is ViewState.Running or ViewState.Paused or ViewState.GameOver) StartGame();
                     e.Handled = true;
                     return;
 
@@ -3255,7 +3409,7 @@ namespace Snake_Spiel
                     // passiert hier nichts. Wer die späten Stufen ansehen will, braucht
                     // sonst einen halben Abend - und die Schlusstafel bei Level 25
                     // bekäme man fast nie zu Gesicht.
-                    if (_diagnosticsVisible && _state == ViewState.Running)
+                    if (_diagnosticsVisible && _state == ViewState.Running && !_run.Arcade)
                     {
                         FastForwardLevels(5);
                     }
@@ -3318,6 +3472,7 @@ namespace Snake_Spiel
 
             if (_state == ViewState.Running)
             {
+                SetReady(0);
                 _engine.EnqueueDirection(direction);
             }
             else if (_state == ViewState.Paused)
@@ -3325,48 +3480,14 @@ namespace Snake_Spiel
                 // Aus der Pause heraus direkt weiterspielen fühlt sich natürlicher an,
                 // als erst die Leertaste suchen zu müssen.
                 TogglePause();
+                SetReady(0);
                 _engine.EnqueueDirection(direction);
             }
         }
 
-        private void StartButton_Click(object sender, RoutedEventArgs e) => StartGame(_difficulty);
+        private void StartButton_Click(object sender, RoutedEventArgs e) => StartGame();
 
-        /// <summary>
-        /// Zurücksetzen fragt einmal nach. Der zweite Klick wirft den Fortschritt weg und
-        /// löscht alle Highscores - es gibt danach nichts mehr zu holen. Wer stattdessen
-        /// woanders hinklickt oder ins Spiel geht, hat die Frage abgelehnt.
-        /// </summary>
-        private void ResetProgressButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_resetArmed)
-            {
-                ArmReset(true);
-                return;
-            }
-
-            ArmReset(false);
-
-            _settings.ResetProgress();
-            _settings.Save();
-            _highScores.Reset();
-
-            _difficulty = _settings.CurrentDifficulty;
-            ResetRules(_difficulty);
-            _sounds.PlayEffect(SoundEngine.EffectStart);
-            UpdateMenuForProgress();
-        }
-
-        /// <summary>Schaltet die Rückfrage am Zurücksetzen-Knopf ein oder aus.</summary>
-        private void ArmReset(bool armed)
-        {
-            _resetArmed = armed;
-            ResetProgressButton.Content = armed
-                ? "Wirklich? Alles zurück auf Tutorial"
-                : "Fortschritt zurücksetzen";
-            ResetProgressButton.Foreground = armed ? ResetArmedBrush : ResetQuietBrush;
-        }
-
-        private void RestartButton_Click(object sender, RoutedEventArgs e) => StartGame(_difficulty);
+        private void RestartButton_Click(object sender, RoutedEventArgs e) => StartGame();
 
         private void MenuButton_Click(object sender, RoutedEventArgs e) => ShowMenu();
 
@@ -3404,6 +3525,8 @@ namespace Snake_Spiel
         private void Window_Closed(object sender, EventArgs e)
         {
             StopLoop();
+            _introFallback?.Stop();
+            _sounds.IntroReady -= OnIntroReady;
             _settings.Save();
             _sounds.Dispose();
         }

@@ -14,10 +14,7 @@ namespace Snake_Spiel.Game
         private Dictionary<string, int> _scores = new(StringComparer.OrdinalIgnoreCase);
 
         public HighScoreService()
-            : this(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SnakeSpiel",
-                "highscores.json"))
+            : this(PlayerFiles.Location("highscores.json"))
         {
         }
 
@@ -51,29 +48,6 @@ namespace Snake_Spiel.Game
             return true;
         }
 
-        /// <summary>
-        /// Löscht den Highscore eines einzelnen Grads. Wird beim Freischalten der nächsten
-        /// Stufe gerufen: Der abgeschlossene Modus ist danach nicht mehr spielbar, sein
-        /// Punktestand steht für nichts mehr. Das ist endgültig - es gibt keinen Weg zurück.
-        /// </summary>
-        /// <returns>true, wenn überhaupt etwas dastand.</returns>
-        public bool Clear(string difficultyKey)
-        {
-            if (!_scores.Remove(difficultyKey))
-            {
-                return false;
-            }
-
-            Save();
-            return true;
-        }
-
-        public void Reset()
-        {
-            _scores.Clear();
-            Save();
-        }
-
         private void Load()
         {
             try
@@ -94,7 +68,8 @@ namespace Snake_Spiel.Game
 
                 if (loaded != null)
                 {
-                    _scores = new Dictionary<string, int>(loaded, StringComparer.OrdinalIgnoreCase);
+                    foreach ((string key, int score) in loaded)
+                        if (score > GetHighScore(key)) _scores[key] = score;
                 }
             }
             catch (Exception ex)
@@ -109,17 +84,11 @@ namespace Snake_Spiel.Game
         {
             try
             {
-                string? directory = Path.GetDirectoryName(_filePath);
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
                 string json = JsonSerializer.Serialize(
                     _scores,
                     new JsonSerializerOptions { WriteIndented = true });
 
-                File.WriteAllText(_filePath, json);
+                PlayerFiles.Write(_filePath, json);
                 LastError = null;
             }
             catch (Exception ex)

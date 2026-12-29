@@ -24,6 +24,12 @@ namespace Snake_Spiel.Game
     {
         public const string EffectStart = "start";
         public const string EffectEat = "eat";
+        public const string EffectStar = "star";
+        public const string EffectChain = "chain";
+        public const string EffectSelect = "select";
+        private static readonly string[] Bites = { EffectEat, "melon", "grape", "orange" };
+
+        public void PlayBite(int index) => PlayEffect(Bites[Math.Clamp(index, 0, Bites.Length - 1)]);
         public const string EffectLevelUp = "level";
         public const string EffectCursedEat = "eat_cursed";
         public const string EffectCursedLevelUp = "level_cursed";
@@ -222,17 +228,19 @@ namespace Snake_Spiel.Game
                 var player = new MediaPlayer { Volume = EffectiveIntroVolume };
                 player.MediaOpened += (_, _) =>
                 {
+                    if (_disposed || _introPlayer != player) return;
                     player.Play();
                     onStarted();
                 };
                 player.MediaFailed += (_, e) =>
                 {
+                    if (_disposed || _introPlayer != player) return;
                     Fail(e.ErrorException);
                     onStarted();
                 };
 
-                player.Open(new Uri(_introFile));
                 _introPlayer = player;
+                player.Open(new Uri(_introFile));
                 return true;
             }
             catch (Exception ex)
@@ -541,8 +549,9 @@ namespace Snake_Spiel.Game
 
         public void PauseMusic()
         {
-            if (_musicPaused)
+            if (_musicPaused || _pendingMusic != null)
             {
+                _musicPaused = true;
                 return;
             }
 
@@ -572,8 +581,9 @@ namespace Snake_Spiel.Game
 
         public void ResumeMusic()
         {
-            if (!_musicPaused)
+            if (!_musicPaused || _pendingMusic != null)
             {
+                _musicPaused = false;
                 return;
             }
 
@@ -647,6 +657,7 @@ namespace Snake_Spiel.Game
                 string intro = WriteWav(directory, "intro", SoundBank.Intro());
                 _dispatcher.Invoke(() =>
                 {
+                    if (_disposed) return;
                     _introFile = intro;
                     IntroReady?.Invoke(this, EventArgs.Empty);
                 });
@@ -654,7 +665,13 @@ namespace Snake_Spiel.Game
                 var effects = new (string Key, Func<byte[]> Build)[]
                 {
                     (EffectStart, SoundBank.Start),
-                    (EffectEat, SoundBank.Eat),
+                    (Bites[0], () => Synth.ToWav(ArcadeSound.Bite(0))),
+                    (Bites[1], () => Synth.ToWav(ArcadeSound.Bite(1))),
+                    (Bites[2], () => Synth.ToWav(ArcadeSound.Bite(2))),
+                    (Bites[3], () => Synth.ToWav(ArcadeSound.Bite(3))),
+                    (EffectStar, () => Synth.ToWav(ArcadeSound.Gem())),
+                    (EffectChain, () => Synth.ToWav(ArcadeSound.Chain())),
+                    (EffectSelect, () => Synth.ToWav(ArcadeSound.Select())),
                     (EffectLevelUp, SoundBank.LevelUp),
                     (EffectCursedEat, SoundBank.CursedEat),
                     (EffectCursedLevelUp, SoundBank.CursedLevelUp),
@@ -679,7 +696,7 @@ namespace Snake_Spiel.Game
 
                 foreach (string extra in new[]
                 {
-                    SoundBank.MenuKey, SoundBank.HardcoreKey, SoundBank.ImpossibleKey, SoundBank.CursedKey
+                    SoundBank.MenuKey, SoundBank.ArcadeKey, SoundBank.HardcoreKey, SoundBank.ImpossibleKey, SoundBank.CursedKey
                 })
                 {
                     AddMusic(directory, extra);
@@ -688,20 +705,24 @@ namespace Snake_Spiel.Game
                 // MediaPlayer gehört dem Oberflächen-Thread.
                 _dispatcher.Invoke(() =>
                 {
+                    if (_disposed) return;
                     IsReady = true;
                     UpdateStatus();
 
                     if (_pendingMusic != null)
                     {
                         string key = _pendingMusic;
+                        bool paused = _musicPaused;
                         _pendingMusic = null;
                         StartMusic(key);
+                        if (paused) PauseMusic();
                     }
                 });
             }
             catch (Exception ex)
             {
-                _dispatcher.Invoke(() => Fail(ex));
+                if (!_disposed && !_dispatcher.HasShutdownStarted)
+                    _dispatcher.BeginInvoke(() => { if (!_disposed) Fail(ex); });
             }
         }
 

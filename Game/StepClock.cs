@@ -50,6 +50,14 @@ namespace Snake_Spiel.Game
         /// </summary>
         public int Advance(double elapsedMs)
         {
+            Accumulate(elapsedMs);
+            int steps = 0;
+            while (TakeStep()) steps++;
+            return steps;
+        }
+
+        public void Accumulate(double elapsedMs)
+        {
             if (elapsedMs > 0.0 && !double.IsNaN(elapsedMs) && !double.IsInfinity(elapsedMs))
             {
                 _accumulatorMs += elapsedMs;
@@ -60,14 +68,14 @@ namespace Snake_Spiel.Game
                 _accumulatorMs = MaxBacklogMs;
             }
 
-            int steps = 0;
-            while (_accumulatorMs >= _intervalMs)
-            {
-                _accumulatorMs -= _intervalMs;
-                steps++;
-            }
+        }
 
-            return steps;
+        /// <summary>Nach jedem Schritt kann sich das Intervall ändern, auch im selben Bild.</summary>
+        public bool TakeStep()
+        {
+            if (_accumulatorMs < _intervalMs) return false;
+            _accumulatorMs -= _intervalMs;
+            return true;
         }
 
         /// <summary>Setzt den angebrochenen Schritt zurück - etwa beim Spielstart.</summary>

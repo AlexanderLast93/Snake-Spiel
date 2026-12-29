@@ -7,7 +7,7 @@ namespace Snake_Spiel.Tests;
 /// Teststand ohne Fremdpakete: jede Prüfung ist eine Zeile mit Namen und Bedingung.
 /// Rückgabewert 0 = alles grün, sonst die Zahl der roten Prüfungen.
 /// </summary>
-internal static class Program
+internal static partial class Program
 {
     private static int _passed;
     private static readonly List<string> Failures = new();
@@ -33,6 +33,7 @@ internal static class Program
         CursedSoundTests();
         FastForwardTests();
         CursedIsBeatable();
+        ArcadeTests();
         NoWpfReference();
 
         Console.WriteLine();
@@ -757,12 +758,13 @@ internal static class Program
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Die Kette der Modi (1.7.0): Tutorial schaltet Klassisch frei, Klassisch schaltet
-    /// Erweitert frei, und mehr gibt es nicht. Es ist immer nur einer spielbar.
+    /// Die Kette der Modi (1.7.0, seit 1.8.0 wählbar): Tutorial schaltet Klassisch frei,
+    /// Klassisch schaltet Erweitert frei. Geschaffte Modi bleiben spielbar und bekommen
+    /// den Endlos-Betrieb. Angewählt wird im Menü, START startet die Auswahl.
     /// </summary>
     private static void ProgressionTests()
     {
-        Section("Kette der Modi: Tutorial, Klassisch, Erweitert (1.7.0)");
+        Section("Kette der Modi: Tutorial, Klassisch, Erweitert - wählbar, mit Endlos (1.8.0)");
 
         // --- Jeder Modus hat jetzt ein Ende ---
         Check($"Tutorial endet mit Level 10 nach {Difficulty.Easy.WinFoodCount} Happen",
@@ -794,49 +796,96 @@ internal static class Program
 
         try
         {
-            // --- Jeder fängt beim Tutorial an ---
-            var fresh = new GameSettings(path);
-            Check("Ohne Datei fängt der Spieler beim Tutorial an", fresh.Progress == ProgressStage.Tutorial);
-            Check("Und START startet das Tutorial", ReferenceEquals(fresh.CurrentDifficulty, Difficulty.Easy));
+            // --- Jeder fängt beim Tutorial an, ohne Endlos ---
+            var game = new GameSettings(path);
+            Check("Ohne Datei fängt der Spieler beim Tutorial an", game.Progress == ProgressStage.Tutorial);
+            Check("Angewählt ist das Tutorial, START startet es", ReferenceEquals(game.SelectedDifficulty, Difficulty.Easy));
+            Check("Klassisch und Erweitert sind gesperrt",
+                !game.IsUnlocked(ProgressStage.Classic) && !game.IsUnlocked(ProgressStage.Advanced));
+            Check("Endlos ist aus und lässt sich nicht einschalten",
+                !game.Endless && !game.EndlessAvailable && !game.SetEndless(true) && !game.Endless);
+            Check("Ein gesperrter Modus lässt sich nicht anwählen",
+                !game.Select(ProgressStage.Classic) && game.Selected == ProgressStage.Tutorial);
+            Check("Ein Modus ist erst geschafft, wenn er geschafft ist", !game.IsCompleted(ProgressStage.Tutorial));
+            Check("Ein Ziel in einem gesperrten Modus zählt nicht",
+                !game.RecordGoal(ProgressStage.Advanced) && !game.Completed && game.Progress == ProgressStage.Tutorial);
 
-            Check("Tutorial schaltet Klassisch frei", fresh.AdvanceProgress() && fresh.Progress == ProgressStage.Classic);
-            Check("Klassisch schaltet Erweitert frei", fresh.AdvanceProgress() && fresh.Progress == ProgressStage.Advanced);
-            Check("Danach gibt es nichts mehr", !fresh.AdvanceProgress() && fresh.Progress == ProgressStage.Advanced);
+            // --- Tutorial geschafft: Klassisch frei und angewählt, Tutorial endlos ---
+            Check("Das erste Tutorial-Ziel zählt", game.RecordGoal(ProgressStage.Tutorial));
+            Check("Danach ist Klassisch frei", game.Progress == ProgressStage.Classic && game.IsUnlocked(ProgressStage.Classic));
+            Check("Und gleich angewählt", game.Selected == ProgressStage.Classic);
+            Check("Tutorial gilt als geschafft, Klassisch noch nicht",
+                game.IsCompleted(ProgressStage.Tutorial) && !game.IsCompleted(ProgressStage.Classic));
+            Check("Für Klassisch ist Endlos noch grau", !game.EndlessAvailable && !game.SetEndless(true));
+            Check("Das zweite Tutorial-Ziel ändert nichts",
+                !game.RecordGoal(ProgressStage.Tutorial) && game.Progress == ProgressStage.Classic);
 
-            fresh.MarkCompleted();
-            fresh.Save();
-            Check("Der Fortschritt überlebt den Neustart", new GameSettings(path).Progress == ProgressStage.Advanced);
+            Check("Zurück zum Tutorial", game.Select(ProgressStage.Tutorial) && game.Selected == ProgressStage.Tutorial);
+            Check("Dort geht Endlos an", game.EndlessAvailable && game.SetEndless(true) && game.Endless);
+            Check("Noch einmal einschalten bewegt nichts", !game.SetEndless(true));
+            Check("Wer Klassisch anwählt, verliert Endlos", game.Select(ProgressStage.Classic) && !game.Endless);
+            Check("Und bekommt es beim Tutorial nicht von selbst zurück",
+                game.Select(ProgressStage.Tutorial) && !game.Endless);
+            Check("Denselben Modus noch einmal anwählen ist keine Änderung", !game.Select(ProgressStage.Tutorial));
 
-            // --- Zurücksetzen nimmt den Fortschritt, nicht die Auszeichnung ---
+            // --- Klassisch geschafft: Erweitert frei; Erweitert geschafft: Krone ---
+            Check("Klassisch-Ziel schaltet Erweitert frei",
+                game.RecordGoal(ProgressStage.Classic) && game.Progress == ProgressStage.Advanced
+                && game.Selected == ProgressStage.Advanced);
+            Check("Erweitert hat vor dem Sieg kein Endlos", !game.EndlessAvailable && !game.Completed);
+            Check("Der erste Erweitert-Sieg setzt die Krone", game.RecordGoal(ProgressStage.Advanced) && game.Completed);
+            Check("Dann gibt es Endlos auch für Erweitert", game.EndlessAvailable && game.SetEndless(true));
+            Check("Der zweite Sieg ändert nichts mehr", !game.RecordGoal(ProgressStage.Advanced));
+            Check("Alle drei bleiben anwählbar",
+                game.Select(ProgressStage.Tutorial) && game.Select(ProgressStage.Classic) && game.Select(ProgressStage.Advanced));
+
+            // --- Alles übersteht den Neustart ---
+            game.Select(ProgressStage.Classic);
+            game.SetEndless(true);
+            game.Save();
             var reloaded = new GameSettings(path);
-            reloaded.ResetProgress();
-            Check("Zurücksetzen führt ans Tutorial", reloaded.Progress == ProgressStage.Tutorial);
-            Check("Die Krone bleibt trotzdem auf", reloaded.Completed);
-            reloaded.Save();
-            Check("Und beides übersteht den Neustart",
-                SaveAndReload(reloaded).Progress == ProgressStage.Tutorial && SaveAndReload(reloaded).Completed);
+            Check("Fortschritt, Krone, Auswahl und Schalter überleben den Neustart",
+                reloaded.Progress == ProgressStage.Advanced && reloaded.Completed
+                && reloaded.Selected == ProgressStage.Classic && reloaded.Endless);
 
-            // Datei aus 1.6.0: kein "progress"-Feld. Auch wer schon alles gespielt hat,
-            // fängt in der neuen Kette beim Tutorial an - das ist Absicht, kein Fehler.
+            // --- Alte Dateien ---
+            // Aus 1.7.0: Fortschritt ja, Auswahl nein. Dann steht der neueste Modus vorn,
+            // Endlos ist aus. Der Fortschritt gilt unverändert weiter.
+            File.WriteAllText(path, "{ \"progress\": 1 }");
+            var from17 = new GameSettings(path);
+            Check("Datei aus 1.7.0: Klassisch frei und angewählt, Endlos aus",
+                from17.Progress == ProgressStage.Classic && from17.Selected == ProgressStage.Classic && !from17.Endless);
+            Check("Und das Tutorial gilt als geschafft", from17.IsCompleted(ProgressStage.Tutorial));
+
+            File.WriteAllText(path, "{ \"progress\": 2, \"completed\": true }");
+            Check("Datei aus 1.7.0 nach dem Durchspielen: Erweitert mit Endlos verfügbar",
+                new GameSettings(path).Selected == ProgressStage.Advanced && new GameSettings(path).EndlessAvailable);
+
+            // Datei aus 1.6.0: kein "progress"-Feld - der Spieler fängt beim Tutorial an.
             File.WriteAllText(path, "{ \"musicVolume\": 0.5, \"completed\": true }");
             var legacy = new GameSettings(path);
-            Check("Datei aus 1.6.0 ohne Feld: zurück ans Tutorial, Krone bleibt",
-                legacy.Progress == ProgressStage.Tutorial && legacy.Completed);
+            Check("Datei aus 1.6.0 ohne Feld: Tutorial, Krone bleibt",
+                legacy.Progress == ProgressStage.Tutorial && legacy.Completed && legacy.Selected == ProgressStage.Tutorial);
 
-            // Unsinn in der Datei darf nicht in einen unbekannten Zustand führen.
+            // --- Unsinn in der Datei führt nie in einen unmöglichen Zustand ---
             File.WriteAllText(path, "{ \"progress\": 47 }");
-            Check("Ein unbekannter Wert fällt auf das Tutorial zurück",
+            Check("Ein unbekannter Fortschritt fällt auf das Tutorial zurück",
                 new GameSettings(path).Progress == ProgressStage.Tutorial);
 
-            // --- Freischalten löscht den Highscore des abgeschlossenen Modus ---
+            File.WriteAllText(path, "{ \"progress\": 0, \"selected\": 2 }");
+            Check("Eine Auswahl jenseits des Fortschritts gilt nicht",
+                new GameSettings(path).Selected == ProgressStage.Tutorial);
+
+            File.WriteAllText(path, "{ \"progress\": 1, \"selected\": 1, \"endless\": true }");
+            Check("Endlos für einen nicht geschafften Modus bleibt aus", !new GameSettings(path).Endless);
+
+            // --- Highscores bleiben je Modus stehen - nichts wird mehr gelöscht ---
             var highScores = new HighScoreService(scores);
             highScores.TrySubmit("easy", 840);
             highScores.TrySubmit("normal", 550);
-            Check("Gelöscht wird genau ein Grad",
-                highScores.Clear("easy") && highScores.GetHighScore("easy") == 0 && highScores.GetHighScore("normal") == 550);
-            Check("Zweimal löschen meldet, dass nichts mehr da war", !highScores.Clear("easy"));
-            Check("Das Löschen steht auch in der Datei",
-                new HighScoreService(scores).GetHighScore("easy") == 0 && new HighScoreService(scores).GetHighScore("normal") == 550);
+            Check("Jeder Modus behält seinen eigenen Highscore",
+                new HighScoreService(scores).GetHighScore("easy") == 840
+                && new HighScoreService(scores).GetHighScore("normal") == 550);
         }
         finally
         {
@@ -1072,11 +1121,58 @@ internal static class Program
         Check($"Vier davon wurden als Ate gemeldet, der fünfte als Won (war {eaten})", eaten == 4);
         Check("Nach dem Sieg liegt kein Futter mehr", !engine.HasFood);
         Check("Vorher und jetzt sind gleich - die Schlange bleibt auf dem Zielfeld", SameList(engine.PreviousSnake, engine.Snake));
-        Check("Ein Schritt nach dem Sieg ändert nichts mehr", engine.Step() == StepResult.Died);
+        Check("Ein Schritt nach dem Sieg bleibt ein Sieg", engine.Step() == StepResult.Won);
 
         // Ohne Ziel läuft es weiter.
         var endless = new GameEngine(25, 20, seed: 9);
         Check("Ohne Ziel ist WinFoodCount 0", endless.WinFoodCount == 0);
+
+        // --- Endlos (1.8.0): dieselbe Jagd, aber kein Ziel ---
+        Section("Endlos: kein Ziel-Level (1.8.0)");
+
+        foreach (Difficulty difficulty in Difficulty.All)
+        {
+            Check($"{difficulty.Subtitle}: endlos ohne Ziel, sonst mit {difficulty.WinFoodCount} Happen",
+                difficulty.GoalFoodCount(endless: true) == 0
+                && difficulty.GoalFoodCount(endless: false) == difficulty.WinFoodCount);
+        }
+
+        int beyondGoal = Difficulty.Hard.WinFoodCount + Difficulty.Hard.SpeedUpEveryFood;
+        Check("Die Anzeige bleibt ohne Endlos beim Ziel-Level stehen",
+            Difficulty.Hard.DisplayLevel(beyondGoal, endless: false) == Difficulty.Hard.WinLevel);
+        Check("Endlos zählt die Level weiter",
+            Difficulty.Hard.DisplayLevel(beyondGoal, endless: true) == Difficulty.Hard.WinLevel + 2);
+        Check("Erweitert bleibt nach Level 25 in Verflucht",
+            Difficulty.Hard.StageFor(beyondGoal) == EscalationStage.Cursed);
+        Check("Und das Tempo bleibt beim Endtempo",
+            Difficulty.Hard.IntervalFor(beyondGoal * 4) == Difficulty.Hard.MinIntervalMs);
+
+        // Dieselbe Jagd wie oben, aber mit dem Ziel aus GoalFoodCount(endless) - fünf
+        // Happen wären dort schon der Sieg gewesen, hier geht es über sechs hinaus weiter.
+        var run = new GameEngine(25, 20, seed: 9) { WinFoodCount = Difficulty.Easy.GoalFoodCount(endless: true) };
+        int ate = 0;
+        for (int i = 0; i < 20000 && !run.IsFinished && ate < 6; i++)
+        {
+            GridPoint head = run.Head;
+            GridPoint food = run.Food;
+
+            if (food.X != head.X && run.CurrentDirection is not (Direction.Left or Direction.Right))
+            {
+                run.EnqueueDirection(food.X > head.X ? Direction.Right : Direction.Left);
+            }
+            else if (food.Y != head.Y && run.CurrentDirection is not (Direction.Up or Direction.Down))
+            {
+                run.EnqueueDirection(food.Y > head.Y ? Direction.Down : Direction.Up);
+            }
+
+            if (run.Step() == StepResult.Ate)
+            {
+                ate++;
+            }
+        }
+
+        Check($"Endlos läuft über das Ziel des Tests hinaus weiter ({ate} Happen)", ate == 6 && !run.IsFinished);
+        Check("Und es liegt neues Futter", run.HasFood && run.Ending == EndCause.None);
     }
 
     /// <summary>
@@ -1423,7 +1519,7 @@ internal static class Program
         // Sie muss sich von der Musik der Stufe darunter unterscheiden - sonst hätte
         // der Schlüssel einfach auf das Standardstück zurückgegriffen.
         Check("Verflucht klingt nicht wie Unmöglich", wav.Length != SoundBank.Music(SoundBank.ImpossibleKey).Length);
-        Check("Sieben Musikschlüssel, sieben verschiedene Stücke", SevenDistinctTracks());
+        Check("Acht Musikschlüssel, acht verschiedene Stücke", DistinctTracks());
 
         // Der Fluch steht in d-Moll: die kleine Terz (f) muss deutlich stärker sein
         // als die große (fis). Gemessen über zwei Takte mitten im Stück.
@@ -1715,21 +1811,17 @@ internal static class Program
         return samples;
     }
 
-    private static bool SevenDistinctTracks()
+    private static bool DistinctTracks()
     {
         string[] keys =
         {
-            SoundBank.MenuKey, "easy", "normal", "hard",
+            SoundBank.MenuKey, "easy", "normal", "hard", SoundBank.ArcadeKey,
             SoundBank.HardcoreKey, SoundBank.ImpossibleKey, SoundBank.CursedKey
         };
 
-        var lengths = new HashSet<int>();
-        foreach (string key in keys)
-        {
-            lengths.Add(SoundBank.Music(key).Length);
-        }
-
-        return lengths.Count == keys.Length;
+        // Zwei verschiedene Arrangements können die gleiche Länge haben.
+        var tracks = keys.Select(SoundBank.Music).ToList();
+        return tracks.All(a => tracks.Count(b => a.AsSpan().SequenceEqual(b)) == 1);
     }
 
     private static float[] ToFloat(short[] samples)
@@ -1849,8 +1941,10 @@ internal static class Program
 
             var before = new GameSettings(crownPath);
             Check("Am Anfang ist noch nicht durchgespielt", !before.Completed);
-            Check("Der erste Sieg zählt", before.MarkCompleted() && before.Completed);
-            Check("Der zweite Sieg ändert nichts mehr", !before.MarkCompleted() && before.Completed);
+            before.RecordGoal(ProgressStage.Tutorial);
+            before.RecordGoal(ProgressStage.Classic);
+            Check("Der erste Sieg zählt", before.RecordGoal(ProgressStage.Advanced) && before.Completed);
+            Check("Der zweite Sieg ändert nichts mehr", !before.RecordGoal(ProgressStage.Advanced) && before.Completed);
 
             before.Save();
             var after = new GameSettings(crownPath);

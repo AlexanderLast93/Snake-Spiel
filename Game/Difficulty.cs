@@ -16,8 +16,7 @@
         Impossible,
 
         /// <summary>
-        /// Verflucht: Die Schlange wird schwarz, die Wände töten, das Futter verfällt
-        /// noch schneller - und wer dreimal hintereinander kein Futter erwischt, verhungert.
+        /// Verflucht: Dunkle Schlange, offene Wände, Grabstein mit verkürzter Lebensdauer.
         /// </summary>
         Cursed
     }
@@ -113,9 +112,9 @@
         // sondern eine Anlaufstrecke.
         private const int TopSpeedMs = 42;
 
-        // Die drei Modi bilden seit 1.7.0 eine Kette: Jeder schaltet den nächsten frei,
-        // und es ist immer nur einer spielbar. Subtitle ist das Wort, das im Menü klein
-        // unter dem START-Knopf steht.
+        // Die drei Modi bilden seit 1.7.0 eine Kette: Jeder schaltet den nächsten frei.
+        // Seit 1.8.0 bleiben geschaffte Modi spielbar, auch endlos. Subtitle ist das Wort,
+        // das im Menü klein unter dem START-Knopf steht.
         public static Difficulty Easy { get; } =
             new("easy", "TUTORIAL", "Tutorial", 145, TopSpeedMs, 5, 4, winLevel: 10);
 
@@ -138,6 +137,23 @@
 
         /// <summary>Anzeige-Level, beginnend bei 1.</summary>
         public int LevelFor(int foodEaten) => (foodEaten / SpeedUpEveryFood) + 1;
+
+        /// <summary>
+        /// Nach wie vielen Happen dieser Lauf zu Ende ist. Endlos gibt es kein Ziel: Tempo
+        /// und Eskalationsstufen laufen einfach weiter, Erweitert bleibt in Verflucht.
+        /// </summary>
+        public int GoalFoodCount(bool endless) => endless ? 0 : WinFoodCount;
+
+        /// <summary>
+        /// Das Level für die Anzeige. Der letzte Happen des Ziel-Levels schiebt die
+        /// Rechnung formal ins nächste Level - angezeigt wird trotzdem das Ziel, sonst
+        /// stünde nach dem Sieg "Level 26" in der Spalte. Endlos zählt einfach weiter.
+        /// </summary>
+        public int DisplayLevel(int foodEaten, bool endless)
+        {
+            int level = LevelFor(foodEaten);
+            return IsWinnable && !endless ? Math.Min(level, WinLevel) : level;
+        }
 
         /// <summary>
         /// Wie weit ein Lauf mit dieser Punktzahl eskaliert war. Punkte gibt es nur für

@@ -27,13 +27,13 @@
 
   <!-- Angaben, die Windows im Dateidialog und in den Eigenschaften der EXE anzeigt -->
   <PropertyGroup>
-    <Version>1.7.0</Version>
-    <AssemblyVersion>1.7.0.0</AssemblyVersion>
-    <FileVersion>1.7.0.0</FileVersion>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <Product>Snake</Product>
     <Authors>Alexander Last</Authors>
     <Company>Alexander Last</Company>
-    <Description>Snake mit drei Schwierigkeitsgraden, vier Eskalationsstufen bis hin zu Verflucht, einem Ende bei Level 25, lokalem Rekord, gesprochenem Vorspann und Musik, die das Programm selbst berechnet.</Description>
+    <Description>Snake · Neon Orchard. Kampagne, Zeitjagd, Arena und Tageslauf mit lokalen Rekorden und eigenem Synthesizer.</Description>
     <Copyright>Copyright (c) 2026 Alexander Last</Copyright>
     <NeutralLanguage>de-DE</NeutralLanguage>
   </PropertyGroup>

@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Snake_Spiel"
         mc:Ignorable="d"
-        Title="Snake"
+        Title="Snake · Neon Orchard"
         Width="1440"
         Height="900"
         MinWidth="960"
@@ -18,11 +18,13 @@
         TextOptions.TextFormattingMode="Display"
         Background="{StaticResource BackgroundBrush}"
         PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewKeyUp="Window_PreviewKeyUp"
         StateChanged="Window_StateChanged"
+        Deactivated="Window_Deactivated"
         Closed="Window_Closed">
 
     <!-- Der Rahmen ist nur im Fenstermodus sichtbar; im Vollbild setzt der Code ihn auf 0. -->
-    <Border x:Name="WindowFrame" BorderBrush="#FF17304A" BorderThickness="1">
+    <Border Background="{StaticResource BackgroundBrush}" x:Name="WindowFrame" BorderBrush="#FF17304A" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -108,9 +110,9 @@
                        Grid.Column="0"
                        Source="Assets/snake-logo.png"
                        Height="160"
-                       HorizontalAlignment="Left"
+                       HorizontalAlignment="Center"
                        VerticalAlignment="Top"
-                       Margin="22,16,0,0"
+                       Margin="0,14,0,0"
                        IsHitTestVisible="False"
                        RenderTransformOrigin="0.5,0.5"
                        RenderOptions.BitmapScalingMode="HighQuality">
@@ -122,53 +124,47 @@
                        Grid.Column="2"
                        Source="Assets/al-logo.png"
                        Height="160"
-                       HorizontalAlignment="Right"
+                       HorizontalAlignment="Center"
                        VerticalAlignment="Top"
-                       Margin="0,16,22,0"
+                       Margin="0,14,0,0"
                        IsHitTestVisible="False"
                        RenderOptions.BitmapScalingMode="HighQuality" />
 
-                <!-- Anzeigetafel links -->
-                <StackPanel x:Name="LeftPanel"
-                            Grid.Column="0"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Margin="16,0,26,0">
-                    <Border Style="{StaticResource HudCardStyle}" Width="160" Margin="0,0,0,12">
+                <StackPanel x:Name="LeftPanel" Grid.Column="0" HorizontalAlignment="Center"
+                            Width="174" Margin="12,0" VerticalAlignment="Center">
+                    <Border Style="{StaticResource HudCardStyle}" Padding="12,14">
                         <StackPanel>
-                            <TextBlock Text="PUNKTE" Style="{StaticResource HudLabelStyle}" />
-                            <TextBlock x:Name="ScoreText"
-                                       Text="0"
-                                       Style="{StaticResource HudValueStyle}"
-                                       Foreground="{StaticResource AccentBrush}" />
+                            <StackPanel x:Name="SnakePreview">
+                                <TextBlock Text="DEINE SCHLANGE" Style="{StaticResource HudLabelStyle}"/>
+                                <Rectangle x:Name="PreviewArt" Width="146" Height="46" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ScoreLabel" Text="P U N K T E" Style="{StaticResource HudLabelStyle}" />
+                            <TextBlock x:Name="ScoreText" Text="0" FontSize="38" Style="{StaticResource HudValueStyle}"/>
+                            <Border Height="1" Background="#26445E" Margin="6,8,6,12"/>
+                            <TextBlock Text="REKORD" Style="{StaticResource HudLabelStyle}"/>
+                            <TextBlock x:Name="HighScoreText" Text="0" Foreground="#FFE295" FontSize="23" Style="{StaticResource HudValueStyle}"/>
                         </StackPanel>
                     </Border>
-
-                    <Border Style="{StaticResource HudCardStyle}" Width="160" Margin="0,0,0,12">
+                    <Border Style="{StaticResource HudCardStyle}" Padding="10,14" Margin="0,12,0,0">
                         <StackPanel>
-                            <TextBlock Text="HIGHSCORE" Style="{StaticResource HudLabelStyle}" />
-                            <TextBlock x:Name="HighScoreText" Text="0" Style="{StaticResource HudValueStyle}" />
+                            <TextBlock x:Name="ModeText" Text="TUTORIAL" FontSize="16" Foreground="#C0CCFF" Style="{StaticResource HudValueStyle}"/>
+                            <TextBlock x:Name="LevelLabel" Text="LEVEL" Style="{StaticResource HudLabelStyle}" Margin="0,10,0,0"/>
+                            <TextBlock x:Name="LevelText" Text="1" Style="{StaticResource HudValueStyle}"/>
+                            <Border Margin="0,7,0,10" Background="#203751" CornerRadius="3" Height="6" Width="136">
+                                <Border x:Name="ProgressFill" Background="#42E9D1" HorizontalAlignment="Left" CornerRadius="3"/>
+                            </Border>
+                            <TextBlock x:Name="ProgressLabel" Text="0 / 5 Früchte" FontSize="13" Foreground="#B4D2EF"
+                                       TextAlignment="Center" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ChainText" FontSize="14" FontWeight="Bold" TextAlignment="Center" Margin="0,4,0,0" Foreground="#FFDA7D"/>
                         </StackPanel>
                     </Border>
-
-                    <Border Style="{StaticResource HudCardStyle}" Width="160" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="LEVEL" Style="{StaticResource HudLabelStyle}" />
-                            <TextBlock x:Name="LevelText" Text="1" Style="{StaticResource HudValueStyle}" />
+                    <Button x:Name="SkinButton" Click="Skin_Click" Margin="0,12,0,0" Style="{StaticResource SideButtonStyle}"
+                            AutomationProperties.Name="Farbe der Schlange wechseln (C)">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="SkinDot" Width="14" Height="14" Margin="0,0,9,0"/>
+                            <TextBlock x:Name="SkinText" Text="Lagune"/>
                         </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource HudCardStyle}" Width="160">
-                        <StackPanel>
-                            <TextBlock Text="MODUS" Style="{StaticResource HudLabelStyle}" />
-                            <TextBlock x:Name="ModeText"
-                                       Text="NORMAL"
-                                       Style="{StaticResource HudValueStyle}"
-                                       FontSize="20"
-                                       Margin="0,6,0,0" />
-                        </StackPanel>
-                    </Border>
-
+                    </Button>
                 </StackPanel>
 
                 <!-- Spielfeld. Kein einziger Shader-Effekt (DropShadowEffect) liegt mehr im
@@ -182,7 +178,7 @@
                       Width="802"
                       Height="642"
                       VerticalAlignment="Center"
-                      Margin="8,24">
+                      Margin="8,18">
                     <Image x:Name="BoardGlow"
                            Stretch="Fill"
                            IsHitTestVisible="False"
@@ -194,10 +190,10 @@
                             BorderBrush="#FF1B4258"
                             BorderThickness="1">
                     <Grid ClipToBounds="True">
-                        <Canvas x:Name="GridCanvas" Width="800" Height="640" />
+                        <Canvas x:Name="GridCanvas" Cursor="None" Width="800" Height="640" />
 
                         <!-- Futter samt Schein-Sprite (siehe BuildFood) -->
-                        <Canvas x:Name="FoodCanvas"
+                        <Canvas x:Name="FoodCanvas" Cursor="None"
                                 Width="800"
                                 Height="640"
                                 UseLayoutRounding="False"
@@ -206,7 +202,7 @@
                         <!-- Ohne Pixelrundung: 4,85 px pro Bild sollen 4,85 px bleiben, nicht 5-5-4-5.
                              Der Schein der Segmente liegt als Sprite-Bilder (ZIndex -10) mit im Canvas,
                              damit das Aufblitzen beim Tod (Deckkraft des Canvas) beides erfasst. -->
-                        <Canvas x:Name="SnakeCanvas"
+                        <Canvas x:Name="SnakeCanvas" Cursor="None"
                                 Width="800"
                                 Height="640"
                                 UseLayoutRounding="False"
@@ -220,119 +216,124 @@
                                 UseLayoutRounding="False"
                                 SnapsToDevicePixels="False" />
 
-                        <!-- Kurze Einblendung, wenn das Spiel in den Hardcore-Zustand kippt.
-                             Banner und Overlay werden per LayoutTransform mit dem Feld skaliert;
-                             "Ideal" statt "Display", weil Display-Text unter einer Skalierung
-                             ungleichmäßige Buchstabenabstände bekommt. -->
-                        <StackPanel x:Name="HardcoreBanner"
-                                    VerticalAlignment="Center"
-                                    HorizontalAlignment="Center"
-                                    Opacity="0"
-                                    IsHitTestVisible="False"
-                                    TextOptions.TextFormattingMode="Ideal">
-                            <TextBlock x:Name="HardcoreBannerTitle"
-                                       Text="HARDCORE"
-                                       FontFamily="Segoe UI"
-                                       FontSize="64"
-                                       FontWeight="Bold"
-                                       Foreground="#FFFF8A3D"
-                                       HorizontalAlignment="Center">
-                                <TextBlock.Effect>
-                                    <DropShadowEffect x:Name="HardcoreBannerGlow"
-                                                      Color="#FFFF6A1F"
-                                                      BlurRadius="40"
-                                                      ShadowDepth="0"
-                                                      Opacity="0.9" />
-                                </TextBlock.Effect>
-                            </TextBlock>
-                            <TextBlock x:Name="HardcoreBannerText"
-                                       Text="Das Futter bleibt nur noch drei Sekunden liegen"
-                                       FontFamily="Segoe UI"
-                                       FontSize="15"
-                                       Foreground="#FFFFC79B"
-                                       HorizontalAlignment="Center"
-                                       Margin="0,6,0,0" />
-                        </StackPanel>
-
+                        <Border x:Name="ReadySign" Visibility="Collapsed" Background="#EB101E36" VerticalAlignment="Top"
+                                HorizontalAlignment="Center" CornerRadius="12" Padding="24,11" Margin="0,32,0,0"
+                                BorderBrush="#7048EABA" BorderThickness="1" IsHitTestVisible="False">
+                            <TextBlock x:Name="ReadyText" Foreground="#DDFFF7" FontWeight="SemiBold" FontSize="16"/>
+                        </Border>
                         <!-- Overlay für Menü, Pause und Spielende -->
                         <Grid x:Name="Overlay" Background="#EE050A12" TextOptions.TextFormattingMode="Ideal">
 
-                            <StackPanel x:Name="MenuPanel"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Center">
-                                <TextBlock Text="SNAKE" Style="{StaticResource OverlayTitleStyle}" />
-                                <TextBlock Text="Die Jagd nach deinem Highscore"
-                                           Style="{StaticResource OverlayHintStyle}"
-                                           FontSize="14"
-                                           Margin="0,6,0,30" />
-
-                                <!-- Eine Kachel. Welcher Modus dahintersteht, entscheidet der
-                                     Fortschritt: Tutorial, dann Klassisch, dann Erweitert.
-                                     Der Spieler wählt nicht, er kommt weiter. -->
-                                <Button
-                                        Style="{StaticResource NeonButtonStyle}"
-                                        HorizontalAlignment="Center"
-                                        Padding="54,15"
-                                        Click="StartButton_Click">
-                                    <StackPanel>
-                                        <TextBlock Text="START"
-                                                   FontSize="22"
-                                                   FontWeight="Bold"
-                                                   HorizontalAlignment="Center" />
-                                        <TextBlock x:Name="StartModeText"
-                                                   Text="Tutorial"
-                                                   FontSize="12"
-                                                   Foreground="{StaticResource MutedBrush}"
-                                                   HorizontalAlignment="Center"
-                                                   Margin="0,5,0,0" />
-                                    </StackPanel>
-                                </Button>
-
-                                <!-- Der Highscore trägt an, wie weit man in diesem Modus schon
-                                     gekommen ist: türkis wie die Schlange, orange ab Hardcore,
-                                     rot ab Unmöglich, schwarz mit rotem Rand ab Verflucht - und
-                                     wer durchgespielt hat, bekommt den Schein in Gold. Die Zahl
-                                     ist ein Path aus der Schriftgeometrie, weil ein TextBlock
-                                     keinen Rand kann. Siehe UpdateMenuRecords. -->
-                                <StackPanel Orientation="Horizontal"
-                                            HorizontalAlignment="Center"
-                                            Margin="0,32,0,0">
-                                    <TextBlock Text="Highscore"
-                                               FontFamily="Segoe UI"
-                                               FontSize="19"
-                                               Foreground="{StaticResource MutedBrush}"
-                                               VerticalAlignment="Center"
-                                               Margin="0,0,16,0" />
-                                    <Path x:Name="MenuScoreShape"
-                                          VerticalAlignment="Center"
-                                          StrokeLineJoin="Round" />
+                            <Grid x:Name="MenuPanel" Width="800" Height="640"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="N E O N    O R C H A R D" Foreground="#FFFAFF" FontWeight="Bold"
+                                           FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,165,0,0">
+                                    <TextBlock.Effect>
+                                        <DropShadowEffect ShadowDepth="1" BlurRadius="6" Color="#23102A"/>
+                                    </TextBlock.Effect>
+                                </TextBlock>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,233,0,0">
+                                    <Button x:Name="Tab0" Style="{StaticResource TabStyle}" Click="RunTab_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="#1E3851" CornerRadius="5" Width="22" Height="22" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                <TextBlock Foreground="#79FFF1" FontFamily="Consolas" FontSize="14" Text="1"
+                                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Kampagne" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="Tab1" Style="{StaticResource TabStyle}" Click="RunTab_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="#1E3851" CornerRadius="5" Width="22" Height="22" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                <TextBlock Foreground="#79FFF1" FontFamily="Consolas" FontSize="14" Text="2"
+                                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Zeitjagd" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="Tab2" Style="{StaticResource TabStyle}" Click="RunTab_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="#1E3851" CornerRadius="5" Width="22" Height="22" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                <TextBlock Foreground="#79FFF1" FontFamily="Consolas" FontSize="14" Text="3"
+                                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Arena" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="Tab3" Style="{StaticResource TabStyle}" Click="RunTab_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="#1E3851" CornerRadius="5" Width="22" Height="22" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                <TextBlock Foreground="#79FFF1" FontFamily="Consolas" FontSize="14" Text="4"
+                                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Tageslauf" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
-
-                                <TextBlock Text="Enter startet"
+                                <StackPanel VerticalAlignment="Top" Margin="0,309,0,0">
+                                    <TextBlock x:Name="MenuHeadline" Foreground="#F6FAFF" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" FontSize="21"/>
+                                    <TextBlock x:Name="MenuRule" Style="{StaticResource OverlayHintStyle}" FontSize="15" Margin="0,6,0,0"/>
+                                </StackPanel>
+                                <StackPanel x:Name="ModeBar" VerticalAlignment="Top" HorizontalAlignment="Center"
+                                            Margin="0,391,0,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button x:Name="ModeTutorialButton"
+                                            Style="{StaticResource ModeButtonStyle}"
+                                            Margin="0,0,10,0"
+                                            Click="ModeButton_Click" />
+                                    <Button x:Name="ModeClassicButton"
+                                            Style="{StaticResource ModeButtonStyle}"
+                                            Margin="0,0,10,0"
+                                            Click="ModeButton_Click" />
+                                    <Button x:Name="ModeAdvancedButton"
+                                            Style="{StaticResource ModeButtonStyle}"
+                                            Click="ModeButton_Click" />
+                                    <ToggleButton x:Name="EndlessSwitch"
+                                                  Style="{StaticResource EndlessSwitchStyle}"
+                                                  Margin="26,0,0,0"
+                                                  VerticalAlignment="Stretch"
+                                                  Content="ENDLOS"
+                                                  Click="EndlessSwitch_Click" />
+                                </StackPanel>
+                                <TextBlock x:Name="EndlessHintText"
                                            Style="{StaticResource OverlayHintStyle}"
-                                           Margin="0,14,0,0" />
+                                           FontSize="12"
+                                           Margin="0,10,0,0" />
                             </StackPanel>
+                                <StackPanel x:Name="BonusBar" Visibility="Collapsed" Orientation="Horizontal"
+                                            VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,399,0,0">
+                                    <Rectangle x:Name="BonusFruit" Height="46" Width="46"/>
+                                    <StackPanel Margin="12,0,30,0" VerticalAlignment="Center">
+                                        <TextBlock Text="SERIE BIS ×5" FontSize="14" FontWeight="Bold" Foreground="#61F1D3"/>
+                                        <TextBlock Text="Alle 3 s eine Frucht" Foreground="#C5D8F1" FontSize="14"/>
+                                    </StackPanel>
+                                    <Border Width="1" Background="#2A4663" Margin="0,2,30,2"/>
+                                    <Rectangle x:Name="BonusStar" Height="46" Width="46"/>
+                                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="JEDES 5. ZIEL" FontSize="14" FontWeight="Bold" Foreground="#FFE690"/>
+                                        <TextBlock x:Name="StarRule" Foreground="#C5D8F1" FontSize="14"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Grid Width="450" Height="66" VerticalAlignment="Top" Margin="0,494,0,0">
+                                    <Button x:Name="StartButton" Style="{StaticResource LaunchStyle}" Width="265"
+                                            HorizontalAlignment="Left" Click="StartButton_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="M0,0 14,9 0,18Z" Fill="#05243A" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                            <TextBlock x:Name="StartModeText" Text="Spiel starten"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <StackPanel Width="152" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock Text="B E S T L E I S T U N G" Foreground="#BCD2F1" FontSize="11"
+                                                   FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,5"/>
+                                        <Path x:Name="MenuScoreShape" HorizontalAlignment="Center" StrokeLineJoin="Round"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="MenuHintText" Style="{StaticResource OverlayHintStyle}" Margin="0,0,0,36"
+                                           VerticalAlignment="Bottom" FontSize="14"/>
+                            </Grid>
 
-                            <!-- Unten in der Mitte, weit weg von START: wirft den Fortschritt
-                                 weg und setzt auf das Tutorial zurück. Ein Klick fragt nach,
-                                 der zweite führt aus - dafür ist die Sache zu endgültig.
-                                 Sichtbar nur zusammen mit dem Menü (ShowOnlyPanel). -->
-                            <Button x:Name="ResetProgressButton"
-                                    Style="{StaticResource NeonButtonStyle}"
-                                    VerticalAlignment="Bottom"
-                                    HorizontalAlignment="Center"
-                                    Background="Transparent"
-                                    BorderBrush="#FF17304A"
-                                    Foreground="{StaticResource MutedBrush}"
-                                    FontSize="12"
-                                    FontWeight="Normal"
-                                    Padding="18,8"
-                                    Margin="0,0,0,30"
-                                    Visibility="Collapsed"
-                                    Content="Fortschritt zurücksetzen"
-                                    Click="ResetProgressButton_Click" />
-
-                            <StackPanel x:Name="SettingsPanel"
+                            <StackPanel x:Name="SettingsPanel" KeyboardNavigation.TabNavigation="Cycle"
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
                                         Visibility="Collapsed">
@@ -355,7 +356,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="Musik" Style="{StaticResource SettingsLabelStyle}" />
                                             <Slider Grid.Column="1"
-                                                    x:Name="MusicVolumeSlider"
+                                                    x:Name="MusicVolumeSlider" AutomationProperties.Name="Musiklautstärke"
                                                     Style="{StaticResource NeonSliderStyle}"
                                                     ValueChanged="MusicVolumeSlider_ValueChanged" />
                                             <TextBlock Grid.Column="2"
@@ -373,7 +374,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="Effekte" Style="{StaticResource SettingsLabelStyle}" />
                                             <Slider Grid.Column="1"
-                                                    x:Name="EffectVolumeSlider"
+                                                    x:Name="EffectVolumeSlider" AutomationProperties.Name="Effektlautstärke"
                                                     Style="{StaticResource NeonSliderStyle}"
                                                     ValueChanged="EffectVolumeSlider_ValueChanged" />
                                             <TextBlock Grid.Column="2"
@@ -389,7 +390,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="Anzeige" Style="{StaticResource SettingsLabelStyle}" />
-                                            <Button Grid.Column="1"
+                                            <Button Focusable="True" Grid.Column="1"
                                                     x:Name="FullscreenButton"
                                                     Content="Vollbild: an (F11)"
                                                     Style="{StaticResource NeonButtonStyle}"
@@ -398,24 +399,31 @@
                                                     HorizontalAlignment="Left"
                                                     Click="FullscreenButton_Click" />
                                         </Grid>
+                                        <UniformGrid Columns="2" Margin="0,10,0,0">
+                                            <Button Focusable="True" x:Name="MotionButton" Click="Motion_Click" Style="{StaticResource SideButtonStyle}" Margin="0,5,4,0"/>
+                                            <Button Focusable="True" x:Name="IntroButton" Click="Intro_Click" Style="{StaticResource SideButtonStyle}" Margin="4,5,0,0"/>
+                                        </UniformGrid>
+                                        <Button Focusable="True" x:Name="TrackButton" Click="Track_Click" Style="{StaticResource SideButtonStyle}"
+                                                AutomationProperties.HelpText="Hörprobe und Musik für deine Runden wechseln"/>
+                                        <Button Focusable="True" x:Name="SkinSettingsButton" Click="Skin_Click" Style="{StaticResource SideButtonStyle}"/>
                                     </StackPanel>
                                 </Border>
 
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Center"
                                             Margin="0,24,0,0">
-                                    <Button x:Name="MuteButton"
+                                    <Button Focusable="True" x:Name="MuteButton"
                                             Content="Ton stumm schalten"
                                             Style="{StaticResource NeonButtonStyle}"
                                             Margin="8,0"
                                             Click="MuteButton_Click" />
-                                    <Button Content="Zurück (Esc)"
+                                    <Button Focusable="True" Content="Zurück (Esc)"
                                             Style="{StaticResource NeonButtonStyle}"
                                             Margin="8,0"
                                             Click="CloseSettingsButton_Click" />
                                 </StackPanel>
 
-                                <TextBlock Text="Die Einstellungen bleiben für das nächste Mal gespeichert."
+                                <TextBlock Text="Tab zum Wechseln   ·   Pfeile für Lautstärke   ·   Enter zum Auswählen"
                                            Style="{StaticResource OverlayHintStyle}"
                                            Margin="0,20,0,0" />
                             </StackPanel>
@@ -425,21 +433,28 @@
                                         HorizontalAlignment="Center"
                                         Visibility="Collapsed">
                                 <TextBlock Text="PAUSE" Style="{StaticResource OverlayTitleStyle}" FontSize="48" />
-                                <TextBlock Text="Leertaste = weiterspielen · Esc = zurück ins Menü"
+                                <TextBlock x:Name="PauseInfo" Foreground="#E8F7FF" FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                <TextBlock Text="Leertaste zum Weiterspielen · Esc fürs Menü"
                                            Style="{StaticResource OverlayHintStyle}"
                                            Margin="0,14,0,0" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                                    <Button Content="Weiter" Click="Resume_Click" Style="{StaticResource NeonButtonStyle}" Margin="0,0,12,0"/>
+                                    <Button Content="Menü" Click="MenuButton_Click" Style="{StaticResource NeonButtonStyle}"/>
+                                </StackPanel>
                             </StackPanel>
 
                             <StackPanel x:Name="GameOverPanel"
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
                                         Visibility="Collapsed">
-                                <TextBlock Text="GAME OVER"
+                                <TextBlock x:Name="GameOverTitle"
+                                           Text="GAME OVER"
                                            Style="{StaticResource OverlayTitleStyle}"
                                            FontSize="50"
                                            Foreground="{StaticResource DangerBrush}">
                                     <TextBlock.Effect>
-                                        <DropShadowEffect Color="{StaticResource DangerColor}"
+                                        <DropShadowEffect x:Name="GameOverTitleGlow"
+                                                          Color="{StaticResource DangerColor}"
                                                           BlurRadius="32"
                                                           ShadowDepth="0"
                                                           Opacity="0.75" />
@@ -472,7 +487,7 @@
                                     </TextBlock.Effect>
                                 </TextBlock>
 
-                                <TextBlock x:Name="GameOverDetailText"
+                                <TextBlock x:Name="GameOverDetailText" TextWrapping="Wrap" MaxWidth="670" Foreground="#CADBF0" FontSize="15"
                                            Style="{StaticResource OverlayHintStyle}"
                                            Margin="0,12,0,0" />
 
@@ -619,65 +634,55 @@
                     </Border>
                 </Grid>
 
-                <!-- Legende und Knöpfe rechts -->
-                <StackPanel x:Name="RightPanel"
-                            Grid.Column="2"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            Width="248"
-                            Margin="26,0,16,0">
-                    <Button Content="&#x2699;  Einstellungen"
-                            Style="{StaticResource NeonButtonStyle}"
-                            HorizontalAlignment="Stretch"
-                            FontSize="13"
-                            Padding="18,9"
-                            Margin="0,0,0,8"
-                            Click="SettingsButton_Click" />
-                    <Button Content="&#x2715;  Beenden"
-                            Style="{StaticResource NeonButtonStyle}"
-                            HorizontalAlignment="Stretch"
-                            FontSize="13"
-                            Padding="18,9"
-                            Margin="0,0,0,26"
-                            Click="CloseButton_Click" />
-
-                    <TextBlock Text="STEUERUNG"
-                               Style="{StaticResource HudLabelStyle}"
-                               FontSize="12"
-                               HorizontalAlignment="Left"
-                               Margin="2,0,0,10" />
-
-                    <Grid Margin="2,0,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition /><RowDefinition />
-                            <RowDefinition /><RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Pfeile / WASD" Style="{StaticResource LegendKeyStyle}" />
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="lenken" Style="{StaticResource LegendTextStyle}" />
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Leertaste" Style="{StaticResource LegendKeyStyle}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Pause" Style="{StaticResource LegendTextStyle}" />
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Enter / R" Style="{StaticResource LegendKeyStyle}" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Neustart" Style="{StaticResource LegendTextStyle}" />
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Esc" Style="{StaticResource LegendKeyStyle}" />
-                        <TextBlock Grid.Row="3" Grid.Column="1" Text="Menü" Style="{StaticResource LegendTextStyle}" />
-                        <TextBlock Grid.Row="4" Grid.Column="0" Text="M" Style="{StaticResource LegendKeyStyle}" />
-                        <TextBlock Grid.Row="4" Grid.Column="1" Text="Ton stumm" Style="{StaticResource LegendTextStyle}" />
-                        <TextBlock Grid.Row="5" Grid.Column="0" Text="F11" Style="{StaticResource LegendKeyStyle}" />
-                        <TextBlock Grid.Row="5" Grid.Column="1" Text="Vollbild / Fenster" Style="{StaticResource LegendTextStyle}" />
-                    </Grid>
-
-                    <TextBlock x:Name="SoundStatusText"
-                               Margin="2,22,0,0"
-                               FontFamily="Segoe UI"
-                               FontSize="13"
-                               Foreground="{StaticResource MutedBrush}"
-                               TextWrapping="Wrap"
-                               Text="M = Ton aus" />
+                <StackPanel x:Name="RightPanel" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Width="174" Margin="12,0">
+                    <Border Style="{StaticResource HudCardStyle}" Padding="12,14">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="S T E U E R U N G" Style="{StaticResource HudLabelStyle}" Margin="0,0,0,12"/>
+                                    <StackPanel x:Name="KeyList"/>
+                                </StackPanel>
+                                <!-- Der Stufenwechsel bleibt am Rand. Die Schlange bewegt sich währenddessen weiter. -->
+                                <Border x:Name="HardcoreBanner" Background="#0C172A" Opacity="0"
+                                        IsHitTestVisible="False" CornerRadius="8" Padding="4,0">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="NEUE STUFE" Style="{StaticResource HudLabelStyle}"/>
+                                        <TextBlock x:Name="HardcoreBannerTitle" FontSize="18" FontWeight="Bold"
+                                                   TextAlignment="Center" Margin="0,3,0,0">
+                                            <TextBlock.Effect>
+                                                <DropShadowEffect x:Name="HardcoreBannerGlow" BlurRadius="14"
+                                                                  ShadowDepth="0" Opacity="0.76"/>
+                                            </TextBlock.Effect>
+                                        </TextBlock>
+                                        <Rectangle x:Name="StageIcon" Width="50" Height="50" Margin="0,12,0,10"/>
+                                        <TextBlock x:Name="HardcoreBannerText" FontSize="13" Foreground="#FFE1C3"
+                                                   TextAlignment="Center" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <StackPanel x:Name="LifetimePanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                <Border Background="#203751" CornerRadius="3" Height="6" Width="136">
+                                    <Border x:Name="LifetimeFill" Background="#FFB157" HorizontalAlignment="Left" CornerRadius="3"/>
+                                </Border>
+                                <TextBlock x:Name="LifetimeText" Foreground="#FFE1C3" FontSize="12"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <StackPanel x:Name="FuelPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                <Border Background="#203751" CornerRadius="3" Height="6" Width="136">
+                                    <Border x:Name="FuelFill" Background="#B18BFF" HorizontalAlignment="Left" CornerRadius="3"/>
+                                </Border>
+                                <TextBlock x:Name="FuelText" Text="Turbo bereit" Foreground="#DBBEFF" FontSize="12"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Button Content="Einstellungen   ·   F1" Style="{StaticResource SideButtonStyle}"
+                            Click="SettingsButton_Click" Margin="0,13,0,0"/>
+                    <Button x:Name="SoundButton" Style="{StaticResource SideButtonStyle}" Click="MuteButton_Click">
+                        <TextBlock x:Name="SoundStatusText" Foreground="#B9DBE7" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
+                    </Button>
+                    <Button Content="Beenden" Style="{StaticResource SideButtonStyle}" Click="CloseButton_Click"/>
                 </StackPanel>
 
                 <!-- Signatur ganz unten rechts. Liegt in der Bühne, nicht in der Legende:
@@ -686,12 +691,12 @@
                      im Menü zu sehen. -->
                 <TextBlock x:Name="VersionFooterText"
                            Grid.Column="2"
-                           HorizontalAlignment="Right"
+                           HorizontalAlignment="Center"
                            VerticalAlignment="Bottom"
-                           Margin="0,0,22,14"
+                           Margin="0,0,0,14"
                            FontFamily="Segoe UI"
                            FontSize="12"
-                           Foreground="#FF44607A"
+                           Foreground="#FF829BBF"
                            IsHitTestVisible="False"
                            Text="Alexander Last Edition" />
             </Grid>
